@@ -9,11 +9,11 @@
 # ============================================================================ #
 
 #' @noRd
-.mod_layer_ui <- function(id) {
+.mod_layer_ui <- function(id, geom = "point") {
   ns <- shiny::NS(id)
   shiny::tagList(
     shiny::selectInput(ns("geom"), .with_tip("Geom", "geom"),
-                       choices = .geom_choices(), selected = "point"),
+                       choices = .geom_choices(), selected = geom),
     shiny::uiOutput(ns("params"))
   )
 }
@@ -37,8 +37,14 @@
       geom <- input$geom
       shiny::req(geom)
       ctls <- catalog[[geom]]$params
+      # Controls start at the spec's value (an imported plot), else default.
+      # isolate(): re-rendering on every param change would reset the slider
+      # the user is dragging.
+      current <- shiny::isolate(spec()$layers[[1]])
       lapply(names(ctls), function(p) {
-        .build_ctl_input(session$ns(.param_id(geom, p)), p, ctls[[p]])
+        value <- if (identical(current$geom, geom)) current$params[[p]]
+        .build_ctl_input(session$ns(.param_id(geom, p)), p, ctls[[p]],
+                         value = if (is.null(value)) ctls[[p]]$default else value)
       })
     })
 

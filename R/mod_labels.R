@@ -19,7 +19,7 @@
 }
 
 #' @noRd
-.mod_labels_ui <- function(id) {
+.mod_labels_ui <- function(id, labs = .new_spec()$labs) {
   ns <- shiny::NS(id)
   els <- .label_elements()
   lapply(names(els), function(l) {
@@ -38,7 +38,7 @@
                            `aria-expanded` = "false", `aria-controls` = style_id,
                            paste("Style", "\u25BE"))
       ),
-      shiny::textInput(ns(l), NULL, value = "", width = "100%",
+      shiny::textInput(ns(l), NULL, value = .or_empty(labs[[l]]), width = "100%",
                        placeholder = paste(els[[l]]$caption, "text")),
       shiny::div(
         id    = style_id,

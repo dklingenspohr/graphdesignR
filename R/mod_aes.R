@@ -14,9 +14,9 @@
 }
 
 #' @noRd
-.mod_aes_ui <- function(id, data, mapping) {
+.mod_aes_ui <- function(id, data, mapping, geom = "point") {
   ns <- shiny::NS(id)
-  required <- .geom_catalog()$point$aes
+  required <- .geom_catalog()[[geom]]$aes
   lapply(.aes_names(), function(a) {
     shiny::selectInput(ns(a), .aes_label(ns, a, a %in% required),
                        choices = .column_choices(data), selected = .or_empty(mapping[[a]]))
@@ -90,7 +90,13 @@
 
 #' @noRd
 .or_empty <- function(x) {
-  if (is.null(x)) "" else x
+  .or_default(x, "")
+}
+
+#' @noRd
+.or_default <- function(x, default) {
+  # Base R's %||% needs R >= 4.4; the package supports R >= 4.1.
+  if (is.null(x)) default else x
 }
 
 # nolint end

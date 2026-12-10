@@ -9,9 +9,10 @@
 # ============================================================================ #
 
 #' @noRd
-.build_app_ui <- function(datasets, picker) {
-  data    <- datasets[[1]]
-  mapping <- .default_mapping(data)
+.build_app_ui <- function(datasets, picker, spec = .init_spec(names(datasets)[1], datasets[[1]])) {
+  # Every control starts from the spec, so an imported plot shows its own
+  # settings instead of the defaults.
+  data <- datasets[[spec$data_name]]
   bslib::page_sidebar(
     title   = "graphdesignR",
     sidebar = bslib::sidebar(
@@ -21,11 +22,11 @@
       bslib::accordion(
         id   = "sections",
         open = "Layers",
-        .section("Layers",     .mod_layer_ui("layer")),
-        .section("Aesthetics", .mod_aes_ui("aes", data, mapping)),
+        .section("Layers",     .mod_layer_ui("layer", spec$layers[[1]]$geom)),
+        .section("Aesthetics", .mod_aes_ui("aes", data, spec$mapping, spec$layers[[1]]$geom)),
         .section("Scales",     shiny::helpText("Coming in a later version.")),
-        .section("Theme",      .mod_theme_ui("theme")),
-        .section("Labels",     .mod_labels_ui("labels"))
+        .section("Theme",      .mod_theme_ui("theme", spec$theme)),
+        .section("Labels",     .mod_labels_ui("labels", spec$labs))
       )
     ),
     # HTML() is required: tags$style() escapes ">" to "&gt;", which silently
@@ -141,6 +142,8 @@
   .gd-slider .form-group { margin-bottom: 0; }
   .gd-slider { margin-bottom: 1rem; }
   .gd-tip { cursor: help; }
+  /* notifications sit above the code bar instead of covering Copy */
+  #shiny-notification-panel { bottom: calc(var(--gd-footer-h) + 1rem); }
   .gd-label-group .form-group { margin-bottom: 0.5rem; }
   .gd-label-group .shiny-input-container:last-child { margin-bottom: 0; }
   .gd-style-toggle { font-size: 0.8rem; }

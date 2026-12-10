@@ -15,27 +15,42 @@
 #' matching, reproducible ggplot2 code is shown and can be copied.
 #'
 #' @details
-#' The app is started in one of two ways:
+#' The app is started in one of three ways:
 #' \enumerate{
 #'   \item Without arguments, a set of example datasets (\code{mtcars},
 #'      \code{iris}, \code{mpg}, \code{diamonds}, \code{economics}) can be
 #'      chosen inside the app.
 #'   \item With a data frame, the app works on that data. The generated code
 #'      refers to the data by the name of the object passed in.
+#'   \item With a ggplot object, the app starts from that plot. Its first
+#'      layer, simple column mappings, labels and base theme are taken over;
+#'      a warning lists everything that could not be imported.
 #' }
 #'
-#' @param x Data frame to plot, or \code{NULL} to choose from example
-#'    datasets inside the app. Default \code{NULL}.
+#' @param x Data frame or ggplot object to start from, or \code{NULL} to
+#'    choose from example datasets inside the app. Default \code{NULL}.
 #' @return Called for its side effect of launching the app. Returns
 #'    \code{NULL} invisibly once the app is closed.
 #' @examples
 #' if (interactive()) {
 #'   graphdesignR()
 #'   graphdesignR(mtcars)
+#'
+#'   library(ggplot2)
+#'   p <- ggplot(mtcars, aes(wt, mpg)) + geom_point() + theme_minimal()
+#'   graphdesignR(p)
 #' }
 #' @export
 graphdesignR <- function(x = NULL) {
   .check_input(x)
+  if (.is_ggplot(x)) {
+    # The plot keeps its data but not the data's name; look it up in the
+    # caller's environment so the generated code stays runnable.
+    data_name <- .find_data_name(x$data, parent.frame())
+    spec      <- .spec_from_ggplot(x, data_name)
+    .run_app(structure(list(x$data), names = data_name), picker = FALSE, spec = spec)
+    return(invisible(NULL))
+  }
   # The generated code must name the data the way the user does, which is only
   # possible when a plain object name was passed in.
   arg       <- substitute(x)
@@ -53,9 +68,11 @@ graphdesignR <- function(x = NULL) {
 
 #' @noRd
 .check_input <- function(x) {
-  # ggplot2 >= 4.0 objects are S7 ("ggplot2::ggplot"), older ones S3 ("ggplot").
-  if (inherits(x, c("ggplot", "ggplot2::ggplot"))) stop("importing ggplot objects is not supported yet.")
-  if (!is.null(x) && !is.data.frame(x)) stop("x must be a data frame or NULL.")
+  if (.is_ggplot(x)) {
+    if (!is.data.frame(x$data)) stop("the plot must have its data in ggplot(data, ...).")
+    return(invisible())
+  }
+  if (!is.null(x) && !is.data.frame(x)) stop("x must be a data frame, a ggplot object or NULL.")
   if (is.data.frame(x) && ncol(x) == 0) stop("x must have at least one column.")
 }
 
@@ -64,6 +81,12 @@ graphdesignR <- function(x = NULL) {
 # ---------------------------------------------------------------------------- #
 # example data offered when the app is started without arguments              #
 # ============================================================================ #
+
+#' @noRd
+.is_ggplot <- function(x) {
+  # ggplot2 >= 4.0 objects are S7 ("ggplot2::ggplot"), older ones S3 ("ggplot").
+  inherits(x, c("ggplot", "ggplot2::ggplot"))
+}
 
 #' @noRd
 .example_datasets <- function() {

@@ -8,8 +8,8 @@
 # ============================================================================ #
 
 test_that("invalid input is rejected", {
-  expect_error(graphdesignR(1:3), "data frame or NULL")
-  expect_error(graphdesignR(ggplot2::ggplot(mtcars)), "not supported yet")
+  expect_error(graphdesignR(1:3), "data frame, a ggplot object or NULL")
+  expect_error(graphdesignR(ggplot2::ggplot() + ggplot2::geom_point()), "must have its data")
   expect_error(graphdesignR(data.frame()), "at least one column")
 })
 

@@ -7,8 +7,8 @@
 graphdesignR(x = NULL)
 }
 \arguments{
-\item{x}{Data frame to plot, or \code{NULL} to choose from example
-datasets inside the app. Default \code{NULL}.}
+\item{x}{Data frame or ggplot object to start from, or \code{NULL} to
+choose from example datasets inside the app. Default \code{NULL}.}
 }
 \value{
 Called for its side effect of launching the app. Returns
@@ -20,18 +20,25 @@ point-and-click controls. Every change is previewed immediately and the
 matching, reproducible ggplot2 code is shown and can be copied.
 }
 \details{
-The app is started in one of two ways:
+The app is started in one of three ways:
 \enumerate{
 \item Without arguments, a set of example datasets (\code{mtcars},
 \code{iris}, \code{mpg}, \code{diamonds}, \code{economics}) can be
 chosen inside the app.
 \item With a data frame, the app works on that data. The generated code
 refers to the data by the name of the object passed in.
+\item With a ggplot object, the app starts from that plot. Its first
+layer, simple column mappings, labels and base theme are taken over;
+a warning lists everything that could not be imported.
 }
 }
 \examples{
 if (interactive()) {
   graphdesignR()
   graphdesignR(mtcars)
+
+  library(ggplot2)
+  p <- ggplot(mtcars, aes(wt, mpg)) + geom_point() + theme_minimal()
+  graphdesignR(p)
 }
 }

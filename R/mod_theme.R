@@ -9,21 +9,27 @@
 # ============================================================================ #
 
 #' @noRd
-.mod_theme_ui <- function(id) {
-  ns <- shiny::NS(id)
+.mod_theme_ui <- function(id, theme = .new_spec()$theme) {
+  ns    <- shiny::NS(id)
+  args  <- theme$args
+  # axis.text.x is stored as quote(element_text(angle = ..)); $ reads the
+  # named argument straight from the call.
+  angle <- if (is.call(args$axis.text.x) && !is.null(args$axis.text.x$angle)) args$axis.text.x$angle else 0
   shiny::tagList(
-    shiny::selectInput(ns("base"), .with_tip("Theme", "theme.base"), selected = "theme_grey",
+    shiny::selectInput(ns("base"), .with_tip("Theme", "theme.base"), selected = theme$base,
                        choices = c("Grey" = "theme_grey", "Minimal" = "theme_minimal",
                                    "Classic" = "theme_classic", "Black & white" = "theme_bw",
                                    "Light" = "theme_light", "Dark" = "theme_dark",
                                    "Line draw" = "theme_linedraw", "Void" = "theme_void")),
     shiny::numericInput(ns("base_size"), .with_tip("Base font size", "theme.base_size"),
-                        value = 11, min = 6, max = 30),
+                        value = theme$base_size, min = 6, max = 30),
     shiny::selectInput(ns("legend"), .with_tip("Legend position", "theme.legend"),
-                       selected = "right", choices = c("right", "bottom", "top", "left", "none")),
-    shiny::checkboxInput(ns("grid"), .with_tip("Grid lines", "theme.grid"), value = TRUE),
+                       selected = .or_default(args$legend.position, "right"),
+                       choices = c("right", "bottom", "top", "left", "none")),
+    shiny::checkboxInput(ns("grid"), .with_tip("Grid lines", "theme.grid"),
+                         value = is.null(args$panel.grid)),
     .slider_steps(ns("angle"), .with_tip("x-axis label angle", "theme.angle"),
-                  min = 0, max = 90, step = 15, value = 0)
+                  min = 0, max = 90, step = 15, value = angle)
   )
 }
 

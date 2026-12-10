@@ -9,10 +9,10 @@
 # ============================================================================ #
 
 #' @noRd
-.run_app <- function(datasets, picker) {
+.run_app <- function(datasets, picker, spec = .init_spec(names(datasets)[1], datasets[[1]])) {
   shiny::runApp(shiny::shinyApp(
-    ui     = .build_app_ui(datasets, picker),
-    server = .app_server(datasets, picker)
+    ui     = .build_app_ui(datasets, picker, spec),
+    server = .app_server(datasets, picker, spec)
   ))
 }
 
@@ -23,10 +23,22 @@
 # ============================================================================ #
 
 #' @noRd
-.app_server <- function(datasets, picker) {
+.app_server <- function(datasets, picker, spec = .init_spec(names(datasets)[1], datasets[[1]])) {
+  # The start spec is fixed per app run; a local name keeps it apart from the
+  # reactive spec created per session below.
+  start <- spec
   # Wires spec state, data switching, the sidebar modules and both outputs.
   function(input, output, session) {
-    spec <- shiny::reactiveVal(.init_spec(names(datasets)[1], datasets[[1]]))
+    spec <- shiny::reactiveVal(start)
+
+    skipped <- attr(start, "not_imported")
+    if (length(skipped)) {
+      shiny::showNotification(
+        shiny::tagList(shiny::strong("Not imported from your plot:"),
+                       shiny::tags$ul(lapply(skipped, shiny::tags$li))),
+        type = "warning", duration = NULL
+      )
+    }
 
     if (picker) .setup_dataset_handler(input, spec, datasets)
     .mod_layer_server("layer", spec)
