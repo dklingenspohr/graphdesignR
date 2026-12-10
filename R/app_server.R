@@ -24,12 +24,15 @@
 
 #' @noRd
 .app_server <- function(datasets, picker) {
-  # Wires spec state, data switching, aesthetic inputs and both outputs.
+  # Wires spec state, data switching, the sidebar modules and both outputs.
   function(input, output, session) {
     spec <- shiny::reactiveVal(.init_spec(names(datasets)[1], datasets[[1]]))
 
-    if (picker) .setup_dataset_handler(input, session, spec, datasets)
-    .setup_aes_inputs(input, spec, c("x", "y"))
+    if (picker) .setup_dataset_handler(input, spec, datasets)
+    .mod_layer_server("layer", spec)
+    .mod_aes_server("aes", spec, datasets)
+    .mod_theme_server("theme", spec)
+    .mod_labels_server("labels", spec)
 
     # Plot and code read the same debounced spec, so the preview never shows
     # a state the code panel does not, even mid-typing.
@@ -41,7 +44,7 @@
     # hidden output and the copy button would copy an empty string.
     shiny::outputOptions(output, "code", suspendWhenHidden = FALSE)
     output$plot <- shiny::renderPlot(
-      .render_or_explain(code(), datasets[[spec_d()$data_name]], spec_d()$data_name),
+      .render_or_explain(spec_d(), code(), datasets[[spec_d()$data_name]]),
       width  = function() .clamp_px(input$plot_w, 700),
       height = function() .clamp_px(input$plot_h, 450)
     )
@@ -56,29 +59,16 @@
 }
 
 #' @noRd
-.setup_dataset_handler <- function(input, session, spec, datasets) {
-  # A new dataset invalidates every column reference, so the spec restarts
-  # from scratch and the column inputs get the new choices.
+.setup_dataset_handler <- function(input, spec, datasets) {
+  # A new dataset invalidates column references only; geom, theme and labels
+  # are design choices the user wants to keep while comparing data.
+  # The aesthetics module follows data_name and refreshes its own inputs.
   shiny::observeEvent(input$dataset, ignoreInit = TRUE, {
-    data <- datasets[[input$dataset]]
-    new  <- .init_spec(input$dataset, data)
-    spec(new)
-    for (aes in c("x", "y")) {
-      sel <- if (is.null(new$mapping[[aes]])) "" else new$mapping[[aes]]
-      shiny::updateSelectInput(session, aes, choices = .column_choices(data), selected = sel)
-    }
-  })
-}
-
-#' @noRd
-.setup_aes_inputs <- function(input, spec, aes_names) {
-  # ponytail: plain x/y inputs until stage 04 replaces them with mod_aes.
-  lapply(aes_names, function(aes) {
-    shiny::observeEvent(input[[aes]], ignoreInit = TRUE, {
-      s <- spec()
-      s$mapping[aes] <- list(if (identical(input[[aes]], "")) NULL else input[[aes]])
-      spec(s)
-    })
+    s <- spec()
+    s$data_name <- input$dataset
+    s$mapping   <- .default_mapping(datasets[[input$dataset]])
+    s$layers    <- lapply(s$layers, function(l) { l$mapping <- list(); l })
+    spec(s)
   })
 }
 
@@ -89,12 +79,16 @@
 # ============================================================================ #
 
 #' @noRd
-.render_or_explain <- function(code, data, data_name) {
+.render_or_explain <- function(spec, code, data) {
+  # Known problems are explained before ggplot2 runs; anything else ggplot2
+  # raises is translated. Either way the hint replaces the plot.
+  problem <- .render_problem(spec, data)
+  shiny::validate(shiny::need(is.null(problem), problem))
   # ggplot2 fails lazily at print time, so building and printing both sit in
-  # the tryCatch; the message replaces the plot instead of a stack trace.
+  # the tryCatch.
   tryCatch(
-    print(.eval_code(code, data, data_name)),
-    error = function(e) shiny::validate(shiny::need(FALSE, conditionMessage(e)))
+    print(.eval_code(code, data, spec$data_name)),
+    error = function(e) shiny::validate(shiny::need(FALSE, .explain_error(conditionMessage(e))))
   )
 }
 

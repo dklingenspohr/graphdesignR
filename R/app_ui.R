@@ -16,27 +16,32 @@
     title   = "graphdesignR",
     sidebar = bslib::sidebar(
       width = 320,
-      if (picker) shiny::selectInput("dataset", "Dataset", choices = names(datasets)),
+      if (picker) shiny::selectInput("dataset", .with_tip("Dataset", "dataset"),
+                                     choices = names(datasets)),
       bslib::accordion(
         id   = "sections",
-        open = "Aesthetics",
-        bslib::accordion_panel("Layers", shiny::helpText("Geom controls follow.")),
-        bslib::accordion_panel(
-          "Aesthetics",
-          .column_select("x", "x", data, mapping$x),
-          .column_select("y", "y", data, mapping$y)
-        ),
-        bslib::accordion_panel("Scales", shiny::helpText("Scale controls follow.")),
-        bslib::accordion_panel("Theme",  shiny::helpText("Theme controls follow.")),
-        bslib::accordion_panel("Labels", shiny::helpText("Label controls follow."))
+        open = "Layers",
+        .section("Layers",     .mod_layer_ui("layer")),
+        .section("Aesthetics", .mod_aes_ui("aes", data, mapping)),
+        .section("Scales",     shiny::helpText("Coming in a later version.")),
+        .section("Theme",      .mod_theme_ui("theme")),
+        .section("Labels",     .mod_labels_ui("labels"))
       )
     ),
     # HTML() is required: tags$style() escapes ">" to "&gt;", which silently
     # breaks every child-combinator selector in the stylesheet.
-    shiny::tags$head(shiny::tags$style(shiny::HTML(.app_css()))),
+    shiny::tags$head(shiny::tags$style(shiny::HTML(.app_css())),
+                     shiny::tags$script(shiny::HTML(.app_js()))),
     .build_plot_card(),
     .build_code_drawer()
   )
+}
+
+#' @noRd
+.section <- function(title, ...) {
+  # value keeps the plain title so open = "Layers" still finds the panel
+  # although the visible title is a tooltip-wrapped tag.
+  bslib::accordion_panel(.with_tip(title, paste0("section.", title)), ..., value = title)
 }
 
 #' @noRd
@@ -132,9 +137,20 @@
 
   .gd-code-bar-head { min-height: var(--gd-footer-h); }
 
+  .gd-step { width: 1.9rem; padding-left: 0; padding-right: 0; line-height: 1.2; }
+  .gd-slider .form-group { margin-bottom: 0; }
+  .gd-slider { margin-bottom: 1rem; }
+  .gd-tip { cursor: help; }
+  .gd-label-group .form-group { margin-bottom: 0.5rem; }
+  .gd-label-group .shiny-input-container:last-child { margin-bottom: 0; }
+  .gd-style-toggle { font-size: 0.8rem; }
+  .gd-style-toggle[aria-expanded='true'] { background-color: var(--bs-secondary-bg); }
+
   @media (min-width: 576px) {
-    .bslib-sidebar-layout > .sidebar > .sidebar-content {
-      padding-bottom: calc(var(--gd-footer-h) + 1rem);
+    /* .sidebar is bslib's scroll container: ending it above the toggle keeps
+       panels and scrollbar from running behind the button */
+    .bslib-sidebar-layout > .sidebar {
+      margin-bottom: var(--gd-footer-h);
     }
     .bslib-sidebar-layout > .collapse-toggle {
       top: auto !important; bottom: 0 !important;
@@ -143,7 +159,11 @@
       justify-content: center;
       border-radius: 0 !important;
       border-top: 1px solid var(--bs-border-color) !important;
-      background-color: var(--_sidebar-bg);
+      background-color: var(--bs-tertiary-bg) !important;
+      opacity: 1;
+    }
+    .bslib-sidebar-layout > .collapse-toggle:hover {
+      background-color: var(--bs-secondary-bg) !important;
     }
     .bslib-sidebar-layout.sidebar-collapsed > .collapse-toggle {
       width: var(--gd-footer-h) !important;
@@ -154,25 +174,6 @@
     }
   }
   "
-}
-
-# ============================================================================ #
-# Input Helpers                                                                #
-# ---------------------------------------------------------------------------- #
-# small builders reused across sidebar sections                                #
-# ============================================================================ #
-
-#' @noRd
-.column_select <- function(id, label, data, selected = NULL) {
-  # Empty string is the "not mapped" sentinel - it can never be a column name
-  # that survives make.names(), and the server turns it into NULL.
-  shiny::selectInput(id, label, choices = .column_choices(data),
-                     selected = if (is.null(selected)) "" else selected)
-}
-
-#' @noRd
-.column_choices <- function(data) {
-  c("(none)" = "", names(data))
 }
 
 # nolint end

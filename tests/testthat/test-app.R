@@ -33,23 +33,29 @@ test_that("changing aesthetics updates the code", {
   shiny::testServer(.app_server(list(mtcars = mtcars), picker = FALSE), {
     session$elapse(301)
     expect_match(output$code, "aes(x = mpg, y = cyl)", fixed = TRUE)
-    session$setInputs(x = "hp", y = "")
+    session$setInputs(`aes-x` = "hp", `aes-y` = "")
     session$elapse(301)
     expect_match(output$code, "aes(x = hp)", fixed = TRUE)
   })
 })
 
-test_that("switching dataset resets the spec", {
+test_that("switching dataset resets mappings but keeps design choices", {
   shiny::testServer(.app_server(.example_datasets(), picker = TRUE), {
-    session$setInputs(dataset = "mtcars")
+    session$flushReact()  # mimic the browser's initial input round
+    session$setInputs(dataset = "mtcars", `theme-base` = "theme_minimal",
+                      `labels-title` = "Kept")
     session$setInputs(dataset = "iris")
     session$elapse(301)
     expect_match(output$code, "ggplot(iris, aes(x = Sepal.Length, y = Sepal.Width))",
                  fixed = TRUE)
+    expect_match(output$code, "theme_minimal()", fixed = TRUE)
+    expect_match(output$code, 'title = "Kept"', fixed = TRUE)
   })
 })
 
 test_that("broken code becomes a validation message, not an error", {
-  expect_error(.render_or_explain("ggplot(df) + geom_nope()", mtcars, "df"),
+  spec <- .new_spec("df")
+  spec$mapping <- list(x = "mpg", y = "cyl")
+  expect_error(.render_or_explain(spec, "ggplot(df) + geom_nope()", mtcars),
                class = "shiny.silent.error")
 })
