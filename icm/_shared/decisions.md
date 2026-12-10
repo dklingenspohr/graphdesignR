@@ -19,7 +19,7 @@
 - Nicht gewählt: Plot-Export, ggplot-Objekt zurückgeben, Theme-Export, Einfügen in Editor, Konsolen-Ausgabe.
 
 ## Laufzeit
-- Shiny-App (Browser/Viewer) + RStudio-Addin, das die App startet.
+- Shiny-App (Browser/Viewer). Kein RStudio-Addin (2026-12-10 gestrichen, User: wird nicht genutzt).
 
 ## Funktionsumfang (Gesamt)
 - Alle ggplot2-Geoms, mehrere Layer, erweiterte Geoms.

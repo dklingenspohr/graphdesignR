@@ -1,6 +1,6 @@
 Package: graphdesignR
 Title: Interactive Design of 'ggplot2' Graphics
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R: 
     person("Dennis", "Klingenspohr", , "dennis.klingenspohr@stud.tu-darmstadt.de", role = c("aut", "cre", "cph"),
            comment = c(ORCID = "0009-0000-7876-5634"))

@@ -52,7 +52,6 @@ Regeln:
 | `R/app_ui.R`, `R/app_server.R` | Gerüst, bslib-Layout |
 | `R/mod_*.R` | ein Modul pro Accordion-Sektion (`mod_layer`, `mod_aes`, `mod_labels`, `mod_theme`, …) |
 | `R/geom_catalog.R` | kuratierte Geom-Liste + Control-Definitionen |
-| `R/addin.R`, `inst/rstudio/addins.dcf` | Addin |
 
 Interne Funktionen tragen `.`-Präfix, Module heißen `.mod_<name>_ui/_server`, App = `.build_app_ui()` + `.app_server()` + `.run_app()` (siehe `code-style.md`).
 

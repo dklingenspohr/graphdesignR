@@ -12,6 +12,5 @@
 - `graphdesignR()` startet mit Beispieldaten, mit data.frame und mit ggplot-Objekt.
 - Einsteiger baut Scatterplot mit Farbe, Titel, Theme in < 1 min ohne Code zu tippen.
 - Kopierter Code in frischer R-Session (+ Daten) erzeugt identischen Plot.
-- Addin startet App aus RStudio.
 - Scales, Facets, Coords, mehrere Layer, Undo/Snapshots funktionieren (Stages 06–08 `pass`).
 - `R CMD check --as-cran` 0/0/0 auf lokalem Windows + win-builder (devel).

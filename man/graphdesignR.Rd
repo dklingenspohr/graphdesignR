@@ -27,11 +27,45 @@ The app is started in one of three ways:
 chosen inside the app.
 \item With a data frame, the app works on that data. The generated code
 refers to the data by the name of the object passed in.
-\item With a ggplot object, the app starts from that plot. Its first
-layer, simple column mappings, labels and base theme are taken over;
-a warning lists everything that could not be imported.
+\item With a ggplot object, the app starts from that plot. Its layers,
+column mappings, labels, scales, coordinate system, facets and theme
+settings are taken over; a warning lists everything that could not be
+imported.
 }
+
+The generated code only needs \code{library(ggplot2)} and the data to run.
+Close the app window, or press Esc in the console, to return to R.
 }
+\section{The app}{
+
+The sidebar sets the preview size and holds five tabs:
+\describe{
+\item{Layers}{Any number of layers with any ggplot2 geom; reorder,
+delete, set parameters such as size, alpha and shape, and map columns
+per layer. Below the layers, the legend: titles, entry labels,
+position and direction.}
+\item{Aesthetics}{Column mappings for the whole plot and facets (wrap or
+grid, shared or free axes).}
+\item{Scales}{Colour and fill palettes, axis limits, log axes, breaks and
+the coordinate system.}
+\item{Theme}{Base theme, text size, font family, grid lines and
+backgrounds.}
+\item{Labels}{Title, subtitle, caption, axis titles and tick labels, each
+with size, face, colour, font, alignment and angle.}
+}
+Above the plot, changes can be undone and redone, and up to four variants
+can be saved and compared side by side. Below the plot, the code can be
+copied.
+}
+
+\section{Importing a plot}{
+
+Mappings with expressions (such as \code{aes(x = log(price))}), layers with
+their own data or a non-default position, facets by several columns, and
+scales or theme settings without a control in the app are not taken over.
+They are listed in a warning when the app starts.
+}
+
 \examples{
 if (interactive()) {
   graphdesignR()
