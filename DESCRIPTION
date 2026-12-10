@@ -1,0 +1,23 @@
+Package: graphdesignR
+Title: Interactive Design of 'ggplot2' Graphics
+Version: 0.0.0.9000
+Authors@R: 
+    person("Dennis", "Klingenspohr", , "rat7007@gmail.com", role = c("aut", "cre", "cph"),
+           comment = c(ORCID = "0009-0000-7876-5634"))
+Description: Opens a 'shiny' application in which 'ggplot2' graphics are
+    built and styled with point-and-click controls instead of repeatedly
+    editing code. Every change is previewed immediately, and the matching,
+    reproducible 'ggplot2' code is shown and can be copied.
+License: MIT + file LICENSE
+Depends: 
+    R (>= 4.1)
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3
+Suggests: 
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Imports: 
+    bslib,
+    ggplot2,
+    shiny

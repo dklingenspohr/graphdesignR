@@ -1,0 +1,9 @@
+^icm$
+^AGENTS\.md$
+^CLAUDE\.md$
+^.*\.Rproj$
+^\.Rproj\.user$
+^README\.Rmd$
+^cran-comments\.md$
+^\.claude$
+^LICENSE\.md$

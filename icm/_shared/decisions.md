@@ -1,0 +1,47 @@
+# Entscheidungen (aus Setup-Interview 2026-12-10)
+
+Änderung nur mit User-Bestätigung. Jede Zeile = verbindlich.
+
+## Produkt
+- Problem: ggplot2-Code ändern → neu ausführen → anschauen ist langsam. App ersetzt Schleife durch Schaltflächen + Live-Vorschau.
+- Zielgruppe: Einsteiger **und** Fortgeschrittene → später Simple/Expert-Toggle (Stage 08).
+- UI-Sprache: Englisch.
+- Paketname: `graphdesignR`. Lizenz: MIT. `Depends: R (>= 4.1)` (native Pipe `|>` und `\(x)` erlaubt).
+
+## Daten rein
+- `graphdesignR(data)` – data.frame-Argument.
+- Eingebaute Beispieldaten (nur aus Base-R `datasets` + `ggplot2`, keine Extra-Dependency).
+- Start entweder neu (`graphdesignR(df)`) oder mit bestehendem Plot (`graphdesignR(p)`, `p` = ggplot-Objekt).
+- Nicht gewählt: Env-Auswahl, Datei-Upload.
+
+## Ergebnis raus
+- Nur ggplot2-Code. Ausgabe über **Copy-Button** (Zwischenablage).
+- Nicht gewählt: Plot-Export, ggplot-Objekt zurückgeben, Theme-Export, Einfügen in Editor, Konsolen-Ausgabe.
+
+## Laufzeit
+- Shiny-App (Browser/Viewer) + RStudio-Addin, das die App startet.
+
+## Funktionsumfang (Gesamt)
+- Alle ggplot2-Geoms, mehrere Layer, erweiterte Geoms.
+- Geom-Controls: **Hybrid** – kuratierte Controls für ~15 häufige Geoms, Rest generisch aus ggplot2-Introspektion.
+- Design-Bereiche: Aesthetics & Facets, Themes & `theme()`, Scales & Farben, Labels & Koordinaten. Nicht alles gleichzeitig sichtbar – Anordnung darf ausprobiert werden.
+- Undo/Redo + Snapshots von Varianten vergleichen.
+
+## MVP (v0.1.0) – schlank
+- 1 Layer, kuratierte Geoms, Aes, Labels, Theme-Basics, Code-Output, Copy, Import, Addin.
+- Danach v0.2: Scales/Facets/Coords, Multi-Layer, generische Geoms, Undo/Snapshots.
+
+## UI / Verhalten
+- Layout: Accordion/Tabs links (Layers, Aes, Scales, Theme, Labels), Plot rechts, Code darunter.
+- Rendering: live, debounce ~300 ms.
+- Plot-Vorschau: Breite/Höhe einstellbar (damit Schriftgrößen realistisch).
+- Code-Generierung: **Spec → Code-String → eval**. Angezeigter Code ist exakt, was gerendert wird.
+- Code-Stil: nur Nicht-Default-Argumente erscheinen.
+
+## Technik
+- Plain package (usethis/devtools) + Shiny-Module. Kein golem/rhino.
+- Imports: `shiny`, `ggplot2`, `bslib`. Alles andere `Suggests` (z.B. `rstudioapi`, `colourpicker`, `viridisLite`).
+- Tests: `testthat` (Spec→Code, Code parse-/eval-bar) + `shiny::testServer` (Module). vdiffr/shinytest2 → `later.md`.
+- Checks: Logik-Stages per Script (`devtools::test()`/`check()`), UI-Stages zusätzlich User-Abnahme.
+- Beteiligte: User + Claude Code. `CLAUDE.md` = Pointer auf `AGENTS.md`.
+- ICM-Workspace in `icm/`, per `.Rbuildignore` ausgeschlossen.
