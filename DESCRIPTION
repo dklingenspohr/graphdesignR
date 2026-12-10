@@ -2,7 +2,7 @@ Package: graphdesignR
 Title: Interactive Design of 'ggplot2' Graphics
 Version: 0.0.0.9000
 Authors@R: 
-    person("Dennis", "Klingenspohr", , "rat7007@gmail.com", role = c("aut", "cre", "cph"),
+    person("Dennis", "Klingenspohr", , "dennis.klingenspohr@stud.tu-darmstadt.de", role = c("aut", "cre", "cph"),
            comment = c(ORCID = "0009-0000-7876-5634"))
 Description: Opens a 'shiny' application in which 'ggplot2' graphics are
     built and styled with point-and-click controls instead of repeatedly

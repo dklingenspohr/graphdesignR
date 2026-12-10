@@ -50,18 +50,22 @@
     "label.caption"      = "Note below the plot, e.g. the data source.",
     "label.x"            = "Title of the horizontal axis; empty keeps the column name.",
     "label.y"            = "Title of the vertical axis; empty keeps the column name.",
-    "style.size"         = "Font size in points; empty keeps the theme default.",
-    "style.colour"       = "Text colour; Reset returns to the theme default.",
-    "style.face"         = "Font face: plain, bold or italic.",
-    "style.align"        = "Horizontal alignment of the text."
+    "style.size"         = "Font size in points; grey means the theme default.",
+    "style.colour"       = "Text colour; double-click the dot to return to the theme default.",
+    "style.bold"         = "Bold text.",
+    "style.italic"       = "Italic text.",
+    "style.left"         = "Align left.",
+    "style.center"       = "Align centre.",
+    "style.right"        = "Align right.",
+    "style.hidden"       = "Show or hide this label in the plot; the text is kept."
   )
 }
 
 #' @noRd
-.with_tip <- function(label, key) {
+.with_tip <- function(label, key, placement = "right") {
   tip <- .help_texts()[key]
   if (is.na(tip)) return(label)
-  bslib::tooltip(shiny::span(label, class = "gd-tip"), unname(tip), placement = "right")
+  bslib::tooltip(shiny::span(label, class = "gd-tip"), unname(tip), placement = placement)
 }
 
 # ============================================================================ #
@@ -100,29 +104,31 @@
 }
 
 # ============================================================================ #
-# Colour Input                                                                 #
+# Toolbar Controls                                                             #
 # ---------------------------------------------------------------------------- #
-# native browser colour picker; no value is sent until the user picks one      #
+# borderless icon buttons and a round native colour picker                     #
 # ============================================================================ #
 
 #' @noRd
-.colour_input <- function(id, label) {
+.icon_button <- function(id, content, tip_key) {
+  # actionButton keeps Shiny's click counter; the tooltip wraps the button so
+  # icon-only controls still explain themselves.
+  btn <- shiny::actionButton(id, content, class = "gd-icon-btn")
+  tip <- .help_texts()[tip_key]
+  if (is.na(tip)) btn else bslib::tooltip(btn, unname(tip), placement = "top")
+}
+
+#' @noRd
+.colour_dot <- function(id) {
   # Native <input type=color> instead of a picker package: no dependency, and
   # Shiny only hears about it once a colour is chosen, so "unset" stays NULL.
-  reset_js <- sprintf(
-    "document.getElementById('%s').value = '#000000'; Shiny.setInputValue('%s', '');", id, id
-  )
-  shiny::div(
-    class = "form-group shiny-input-container",
-    shiny::tags$label(class = "control-label", `for` = id, label),
-    shiny::div(
-      class = "d-flex align-items-center gap-2",
-      shiny::tags$input(type = "color", id = id, value = "#000000",
-                        class = "form-control form-control-color",
-                        onchange = "Shiny.setInputValue(this.id, this.value)"),
-      shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary",
-                         onclick = reset_js, "Reset")
-    )
+  # Double-click resets to the theme default.
+  reset_js <- "this.value = '#000000'; Shiny.setInputValue(this.id, '');"
+  bslib::tooltip(
+    shiny::tags$input(type = "color", id = id, value = "#000000", class = "gd-dot",
+                      onchange = "Shiny.setInputValue(this.id, this.value)",
+                      ondblclick = reset_js, `aria-label` = "Text colour"),
+    unname(.help_texts()["style.colour"]), placement = "top"
   )
 }
 
@@ -155,6 +161,19 @@
       m.all.forEach(function(id) {
         var el = document.getElementById(id);
         if (el) el.style.display = m.on.indexOf(id) >= 0 ? '' : 'none';
+      });
+    });
+    // Server-driven look of toolbar buttons and text fields: toggle classes
+    // and set inline styles, so the UI mirrors the spec without re-rendering
+    // (re-rendering an input would steal its focus mid-typing).
+    Shiny.addCustomMessageHandler('gd-ui', function(m) {
+      (m.classes || []).forEach(function(c) {
+        var el = document.getElementById(c.id);
+        if (el) el.classList.toggle(c.cls, !!c.on);
+      });
+      (m.css || []).forEach(function(c) {
+        var el = document.getElementById(c.id);
+        if (el) $(el).css(c.css);
       });
     });
   });

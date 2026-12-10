@@ -88,18 +88,44 @@ test_that("labels module writes labs", {
   })
 })
 
-test_that("label styles become one element_text per label", {
+test_that("label toolbar builds one element_text per label", {
   spec <- shiny::reactiveVal(.new_spec())
   shiny::testServer(.mod_labels_server, args = list(spec = spec), {
     session$flushReact()
-    session$setInputs(title_size = 16L, title_colour = "#336699", title_face = "bold",
-                      title_align = "0.5")
+    # theme_grey title default is 13.2 pt: + steps from the rounded 13.
+    for (i in 1:3) session$setInputs(title_plus = i)
+    session$setInputs(title_bold = 1, title_center = 1, title_colour = "#336699")
     expect_match(.spec_to_code(spec()),
                  'plot.title = element_text(size = 16, colour = "#336699", face = "bold", hjust = 0.5)',
                  fixed = TRUE)
-    session$setInputs(title_size = NA, title_colour = "", title_face = "", title_align = "")
-    expect_no_match(.spec_to_code(spec()), "plot.title", fixed = TRUE)
+    session$setInputs(title_italic = 1)
+    expect_identical(spec()$label_style$title$face, "bold.italic")
+    # Back to defaults: left is the title default, bold+italic off, colour reset.
+    session$setInputs(title_left = 1, title_bold = 2, title_italic = 2, title_colour = "")
+    for (i in 1:3) session$setInputs(title_minus = i)
+    expect_identical(spec()$label_style$title$size, 13)
+    expect_null(spec()$label_style$title$face)
+    expect_null(spec()$label_style$title$hjust)
   })
+})
+
+test_that("hiding a label blanks it but keeps its style", {
+  spec <- shiny::reactiveVal(.new_spec())
+  shiny::testServer(.mod_labels_server, args = list(spec = spec), {
+    session$flushReact()
+    session$setInputs(x_bold = 1, x_eye = 1)
+    expect_match(.spec_to_code(spec()), "axis.title.x = element_blank()", fixed = TRUE)
+    session$setInputs(x_eye = 2)
+    expect_match(.spec_to_code(spec()), 'axis.title.x = element_text(face = "bold")', fixed = TRUE)
+  })
+})
+
+test_that("label defaults follow the theme, also for blank theme_void axes", {
+  d <- .label_defaults(list(base = "theme_grey", base_size = 11), "plot.caption")
+  expect_equal(d$size, 8.8)
+  expect_identical(d$hjust, 1)
+  v <- .label_defaults(list(base = "theme_void", base_size = 14), "axis.title.x")
+  expect_identical(v, list(size = 14, hjust = 0.5, face = "plain", colour = "black"))
 })
 
 test_that("only hex colours reach the generated code", {

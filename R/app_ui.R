@@ -5,7 +5,7 @@
 # ============================================================================ #
 # App Shell Builder                                                            #
 # ---------------------------------------------------------------------------- #
-# bslib page with accordion sidebar, plot card and collapsible code drawer     #
+# bslib page with tabbed sidebar, plot card and collapsible code drawer        #
 # ============================================================================ #
 
 #' @noRd
@@ -15,18 +15,26 @@
   data <- datasets[[spec$data_name]]
   bslib::page_sidebar(
     title   = "graphdesignR",
+    # 25% of the window; the css raises it to the 300px the five tabs need
+    # (validateCssUnit rejects max() here).
     sidebar = bslib::sidebar(
-      width = 320,
+      width = "25vw",
       if (picker) shiny::selectInput("dataset", .with_tip("Dataset", "dataset"),
                                      choices = names(datasets)),
-      bslib::accordion(
-        id   = "sections",
-        open = "Layers",
-        .section("Layers",     .mod_layer_ui("layer", spec$layers[[1]]$geom)),
-        .section("Aesthetics", .mod_aes_ui("aes", data, spec$mapping, spec$layers[[1]]$geom)),
-        .section("Scales",     shiny::helpText("Coming in a later version.")),
-        .section("Theme",      .mod_theme_ui("theme", spec$theme)),
-        .section("Labels",     .mod_labels_ui("labels", spec$labs))
+      # Plot size stays visible on every tab: it changes how every other
+      # setting looks, so it should never be hidden behind a tab.
+      shiny::div(
+        class = "d-flex gap-2",
+        shiny::numericInput("plot_w", "Width (px)",  value = 700, min = 100, max = 3000, step = 50),
+        shiny::numericInput("plot_h", "Height (px)", value = 450, min = 100, max = 3000, step = 50)
+      ),
+      bslib::navset_underline(
+        id = "sections",
+        .section("Layers",     "layer-group",    .mod_layer_ui("layer", spec$layers[[1]]$geom)),
+        .section("Aesthetics", "palette",        .mod_aes_ui("aes", data, spec$mapping, spec$layers[[1]]$geom)),
+        .section("Scales",     "ruler-combined", shiny::helpText("Coming in a later version.")),
+        .section("Theme",      "sliders",        .mod_theme_ui("theme", spec$theme)),
+        .section("Labels",     "font",           .mod_labels_ui("labels", spec$labs))
       )
     ),
     # HTML() is required: tags$style() escapes ">" to "&gt;", which silently
@@ -39,28 +47,26 @@
 }
 
 #' @noRd
-.section <- function(title, ...) {
-  # value keeps the plain title so open = "Layers" still finds the panel
-  # although the visible title is a tooltip-wrapped tag.
-  bslib::accordion_panel(.with_tip(title, paste0("section.", title)), ..., value = title)
+.section <- function(title, icon, ...) {
+  # value keeps the plain title so the tab id stays "Layers" although the
+  # visible title is an icon plus a tooltip-wrapped tag.
+  bslib::nav_panel(
+    shiny::span(class = "gd-tab", shiny::icon(icon),
+                .with_tip(title, paste0("section.", title), placement = "bottom")),
+    shiny::div(class = "gd-tab-head", title),
+    ...,
+    value = title
+  )
 }
 
 #' @noRd
 .build_plot_card <- function() {
   # Fixed pixel size instead of responsive: font sizes only look realistic
   # when the preview matches the size the plot will be exported at.
+  # Borderless: the plot itself is the content, a frame only adds noise.
   bslib::card(
     full_screen = TRUE,
-    bslib::card_header(
-      shiny::div(
-        class = "d-flex gap-3 align-items-center",
-        "Preview",
-        shiny::numericInput("plot_w", "Width (px)",  value = 700, min = 100, max = 3000,
-                            step = 50, width = "130px"),
-        shiny::numericInput("plot_h", "Height (px)", value = 450, min = 100, max = 3000,
-                            step = 50, width = "130px")
-      )
-    ),
+    class       = "border-0 shadow-none bg-transparent",
     # The body fills the card, the plot must not: bslib stretches fill items to
     # the card size, which scales the fixed-size png and blurs it.
     # margin: auto centres in both directions and, unlike justify-content,
@@ -122,19 +128,17 @@
   "
   :root { --gd-footer-h: 2.75rem; }
 
-  .sidebar .accordion, .sidebar .accordion-item {
-    --bs-accordion-border-width: 0; border: 0 !important;
-  }
-  .sidebar .accordion {
-    --bs-accordion-active-bg: transparent;
-    --bs-accordion-active-color: inherit;
-    --bs-accordion-btn-focus-box-shadow: none;
-  }
-  .sidebar .accordion-button:not(.collapsed) { box-shadow: none; }
-  /* keyboard users still need to see where focus is */
-  .sidebar .accordion-button:focus-visible {
-    outline: 2px solid var(--bs-border-color); outline-offset: -2px;
-  }
+  /* tabs: icon above the name, all five share the sidebar width */
+  .sidebar .nav-underline { flex-wrap: nowrap; gap: 0; margin: 0 -0.5rem 0.75rem;
+                            border-bottom: 1px solid var(--bs-border-color); }
+  .sidebar .nav-underline .nav-item { flex: 1 1 0; min-width: 0; }
+  .sidebar .nav-underline .nav-link { padding: 0.4rem 0.1rem; color: var(--bs-secondary-color); }
+  .sidebar .nav-underline .nav-link.active { color: var(--bs-primary); }
+  .gd-tab { display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
+            font-size: 0.75rem; white-space: nowrap; }
+  .gd-tab i { font-size: 1.05rem; }
+  .gd-tab-head { font-size: 1.15rem; font-weight: 600; }
+  .gd-tab-sub { font-size: 0.8rem; color: var(--bs-secondary-color); margin-bottom: 0.5rem; }
 
   .gd-code-bar-head { min-height: var(--gd-footer-h); }
 
@@ -144,12 +148,47 @@
   .gd-tip { cursor: help; }
   /* notifications sit above the code bar instead of covering Copy */
   #shiny-notification-panel { bottom: calc(var(--gd-footer-h) + 1rem); }
-  .gd-label-group .form-group { margin-bottom: 0.5rem; }
-  .gd-label-group .shiny-input-container:last-child { margin-bottom: 0; }
-  .gd-style-toggle { font-size: 0.8rem; }
-  .gd-style-toggle[aria-expanded='true'] { background-color: var(--bs-secondary-bg); }
+  /* labels: one row per label, separated by thin lines */
+  .gd-lab { border-bottom: 1px solid var(--bs-border-color); padding: 0.75rem 0; }
+  .gd-lab:last-child { border-bottom: 0; }
+  .gd-lab-cap { font-weight: 600; }
+  .gd-lab-preview { font-size: 0.8rem; color: var(--bs-secondary-color);
+                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gd-lab-grid { display: grid; grid-template-columns: 6.5rem 1fr; align-items: center;
+                 row-gap: 0.5rem; margin-top: 0.4rem; }
+  .gd-lab-grid > .gd-lab-key { font-size: 0.85rem; color: var(--bs-secondary-color); }
+  .gd-lab-grid > div { display: flex; align-items: center; gap: 0.25rem; }
+  .gd-lab:has(.collapse.show) .gd-lab-preview,
+  .gd-lab:has(.collapsing) .gd-lab-preview { display: none; }
+  .gd-min0 { min-width: 0; }
+  .gd-icon-btn {
+    border: 0; background: transparent; padding: 0.2rem 0.32rem; line-height: 1.2;
+    color: var(--bs-secondary-color); border-radius: var(--bs-border-radius-sm);
+  }
+  .gd-icon-btn:hover { color: var(--bs-body-color); background: var(--bs-tertiary-bg); }
+  .gd-icon-btn.active { color: var(--bs-primary); background: var(--bs-primary-bg-subtle); }
+  .gd-chevron i { transition: transform 0.2s; }
+  .gd-chevron[aria-expanded='true'] i { transform: rotate(180deg); }
+  .gd-eye-off { display: none; }
+  .gd-lab.gd-hidden .gd-eye-on { display: none; }
+  .gd-lab.gd-hidden .gd-eye-off { display: inline-block; }
+  .gd-lab.gd-hidden .gd-lab-preview { color: var(--bs-secondary-color); }
+  .gd-lab-input .form-group { margin-bottom: 0.3rem; }
+  .gd-lab-input input {
+    border: 0; border-bottom: 2px solid var(--bs-primary); border-radius: 0;
+    padding-left: 0; font-size: 1.05rem; box-shadow: none !important;
+  }
+  .gd-size { min-width: 3rem; text-align: center; font-size: 0.9rem; }
+  .gd-dot {
+    width: 1.15rem; height: 1.15rem; padding: 0; border: 1px solid var(--bs-border-color);
+    border-radius: 50%; cursor: pointer; background: none; margin-right: 0.35rem;
+  }
+  .gd-dot::-webkit-color-swatch-wrapper { padding: 0; }
+  .gd-dot::-webkit-color-swatch { border: 0; border-radius: 50%; }
+  .gd-dot::-moz-color-swatch { border: 0; border-radius: 50%; }
 
   @media (min-width: 576px) {
+    .bslib-sidebar-layout { --_sidebar-width: max(300px, 25vw) !important; }
     /* .sidebar is bslib's scroll container: ending it above the toggle keeps
        panels and scrollbar from running behind the button */
     .bslib-sidebar-layout > .sidebar {

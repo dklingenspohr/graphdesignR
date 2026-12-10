@@ -21,6 +21,7 @@ spec <- list(
   ),
   labs      = list(title = NULL, subtitle = NULL, caption = NULL, x = NULL, y = NULL),
   theme     = list(base = "theme_grey", base_size = 11, args = list()),  # args -> theme(...)
+  label_style = list(),  # pro Label: size, colour, face, hjust, hidden; überschreibt theme$args
   facet     = list(type = "none"),          # Stage 08: wrap/grid
   coord     = list(type = "cartesian"),     # Stage 08: flip/polar
   scales    = list()                        # Stage 08

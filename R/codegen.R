@@ -17,7 +17,7 @@
   parts <- c(head,
              vapply(spec$layers, .fmt_layer, character(1)),
              .fmt_labs(spec$labs),
-             .fmt_theme(spec$theme))
+             .fmt_theme(spec$theme, spec$label_style))
   # ponytail: facet, coord and scales are ignored until stage 08 adds them.
   paste(parts, collapse = " +\n  ")
 }
@@ -51,15 +51,34 @@
 }
 
 #' @noRd
-.fmt_theme <- function(theme) {
+.fmt_theme <- function(theme, label_style = list()) {
   # theme_grey(base_size = 11) is what ggplot2 draws anyway, so it adds no code.
   base <- character(0)
   if (theme$base != "theme_grey" || theme$base_size != 11) {
     size <- if (theme$base_size != 11) paste0("base_size = ", theme$base_size) else ""
     base <- paste0(theme$base, "(", size, ")")
   }
-  args <- .drop_empty(theme$args)
+  # Label styles join the theme() call; they target their own elements
+  # (plot.title, axis.title.x, ...) so nothing in theme$args is overwritten.
+  args <- theme$args
+  styled <- .label_style_args(label_style)
+  args[names(styled)] <- styled
+  args <- .drop_empty(args)
   c(base, if (length(args)) paste0("theme(", .fmt_args(args), ")"))
+}
+
+#' @noRd
+.label_style_args <- function(label_style) {
+  els <- .label_elements()
+  out <- list()
+  for (l in intersect(names(label_style), names(els))) {
+    st <- label_style[[l]]
+    out[els[[l]]$element] <- list(
+      if (isTRUE(st$hidden)) quote(element_blank())
+      else .element_text_call(size = st$size, colour = st$colour, face = st$face, hjust = st$hjust)
+    )
+  }
+  out
 }
 
 # ============================================================================ #

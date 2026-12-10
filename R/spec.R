@@ -18,6 +18,9 @@
     layers    = list(.new_layer()),
     labs      = list(title = NULL, subtitle = NULL, caption = NULL, x = NULL, y = NULL),
     theme     = list(base = "theme_grey", base_size = 11, args = list()),
+    # Per-label font style (size, colour, face, hjust, hidden); kept apart
+    # from theme$args so hiding a label does not lose its style.
+    label_style = list(),
     facet     = list(type = "none"),
     coord     = list(type = "cartesian"),
     scales    = list()

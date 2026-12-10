@@ -8,7 +8,7 @@
 Opens a 'shiny' application in which 'ggplot2' graphics are built and styled with point-and-click controls instead of repeatedly editing code. Every change is previewed immediately, and the matching, reproducible 'ggplot2' code is shown and can be copied.
 }
 \author{
-\strong{Maintainer}: Dennis Klingenspohr \email{rat7007@gmail.com} (\href{https://orcid.org/0009-0000-7876-5634}{ORCID}) [copyright holder]
+\strong{Maintainer}: Dennis Klingenspohr \email{dennis.klingenspohr@stud.tu-darmstadt.de} (\href{https://orcid.org/0009-0000-7876-5634}{ORCID}) [copyright holder]
 
 }
 \keyword{internal}
