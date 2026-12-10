@@ -146,6 +146,11 @@
   .gd-slider .form-group { margin-bottom: 0; }
   .gd-slider { margin-bottom: 1rem; }
   .gd-tip { cursor: help; }
+  #gd-geom-preview {
+    display: none; position: fixed; z-index: 2000; width: 220px; pointer-events: none;
+    background: var(--bs-body-bg); border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius); box-shadow: var(--bs-box-shadow);
+  }
   /* notifications sit above the code bar instead of covering Copy */
   #shiny-notification-panel { bottom: calc(var(--gd-footer-h) + 1rem); }
   /* labels: one row per label, separated by thin lines */

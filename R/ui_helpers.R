@@ -135,7 +135,7 @@
 # ============================================================================ #
 # App Script                                                                   #
 # ---------------------------------------------------------------------------- #
-# the only client-side code: one slider step per minus or plus click           #
+# client-side code: slider steps, server-driven ui updates, geom previews      #
 # ============================================================================ #
 
 #' @noRd
@@ -177,6 +177,19 @@
       });
     });
   });
+
+  // Geom list: an example plot beside the hovered option, because the names
+  // alone (area? col? tile?) are easy to forget. Fixed position so the
+  // sidebar's overflow does not clip it; kept inside the window vertically.
+  $(document).on('mouseenter', '.gd-geom .selectize-dropdown .option', function() {
+    var r = this.getBoundingClientRect(), p = $('#gd-geom-preview');
+    p.attr('src', 'gd-www/geoms/' + $(this).attr('data-value') + '.png')
+     .css({left: r.right + 8, top: Math.min(r.top, window.innerHeight - 160)}).show();
+  });
+  $(document).on('mouseleave', '.gd-geom .selectize-dropdown', function() {
+    $('#gd-geom-preview').hide();
+  });
+  $(document).on('change', '.gd-geom select', function() { $('#gd-geom-preview').hide(); });
   "
 }
 
