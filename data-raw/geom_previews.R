@@ -11,7 +11,7 @@
 
 library(ggplot2)
 
-# Pre-rendered instead of drawn at app start: twelve plots would add a
+# Pre-rendered instead of drawn at app start: thirteen plots would add a
 # noticeable delay to every launch, and the pictures never change.
 boxes <- subset(mpg, class %in% c("compact", "midsize", "suv", "pickup"))
 bars  <- data.frame(x = c("A", "B", "C", "D"), y = c(3, 5, 2, 4))
@@ -22,6 +22,7 @@ cars$name <- rownames(cars)
 
 plots <- list(
   point     = ggplot(mtcars, aes(wt, mpg)) + geom_point(),
+  jitter    = ggplot(boxes, aes(class, hwy)) + geom_jitter(width = 0.25, height = 0),
   line      = ggplot(economics, aes(date, unemploy)) + geom_line(),
   col       = ggplot(bars, aes(x, y)) + geom_col(),
   bar       = ggplot(mpg, aes(class)) + geom_bar(),
@@ -42,6 +43,7 @@ thumb <- theme_grey(base_size = 8) +
   theme(axis.title = element_blank(), axis.text = element_blank(),
         axis.ticks = element_blank(), plot.margin = margin(4, 4, 4, 4))
 
+set.seed(1)  # jitter: the same picture on every rerun
 out <- file.path("inst", "www", "geoms")
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
 for (g in names(plots)) {

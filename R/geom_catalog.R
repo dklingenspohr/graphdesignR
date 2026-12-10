@@ -15,12 +15,18 @@
   # drop: aesthetics the geom's stat refuses together with x (stat_count and
   # stat_bin error on x + y), removed from the mapping when switching to it.
   alpha <- .ctl_num(1, 0, 1, 0.05)
+  shape <- .ctl_select(19, c("Solid circle" = 19, "Circle" = 1, "Triangle" = 17, "Square" = 15,
+                             "Diamond" = 18, "Filled circle" = 21))
   list(
     point     = list(label = "Point",     aes = c("x", "y"),
-                     params = list(size  = .ctl_num(1.5, 0.5, 10, 0.5), alpha = alpha,
-                                   shape = .ctl_select(19, c("Solid circle" = 19, "Circle" = 1,
-                                                             "Triangle" = 17, "Square" = 15,
-                                                             "Diamond" = 18, "Filled circle" = 21)))),
+                     params = list(size = .ctl_num(1.5, 0.5, 10, 0.5), alpha = alpha, shape = shape)),
+    # ponytail: ggplot2's own default is 40% of the data resolution, which is
+    # 0.4 on category axes; on number axes the slider's 0.4 is only nominal.
+    jitter    = list(label = "Jitter",    aes = c("x", "y"),
+                     params = list(width  = .ctl_num(0.4, 0, 2, 0.05),
+                                   height = .ctl_num(0.4, 0, 2, 0.05),
+                                   size   = .ctl_num(1.5, 0.5, 10, 0.5), alpha = alpha,
+                                   shape  = shape)),
     line      = list(label = "Line",      aes = c("x", "y"),
                      params = list(linewidth = .ctl_num(0.5, 0.1, 5, 0.1),
                                    linetype  = .ctl_select("solid", c("solid", "dashed", "dotted",
@@ -55,8 +61,78 @@
 
 #' @noRd
 .geom_choices <- function() {
+  labels <- function(x) structure(names(x), names = vapply(x, `[[`, character(1), "label"))
+  list("Common" = labels(.geom_catalog()), "All ggplot2 geoms" = labels(.generic_geoms()))
+}
+
+#' @noRd
+.geom_info <- function(geom) {
   cat <- .geom_catalog()
-  structure(names(cat), names = vapply(cat, `[[`, character(1), "label"))
+  if (!is.null(cat[[geom]])) cat[[geom]] else .generic_geoms()[[geom]]
+}
+
+# ============================================================================ #
+# Generic Geoms                                                                #
+# ---------------------------------------------------------------------------- #
+# every other geom_*() of ggplot2, with controls read from its own defaults    #
+# ============================================================================ #
+
+.gd_cache <- new.env(parent = emptyenv())
+
+#' @noRd
+.generic_geoms <- function() {
+  # Built once per session from the installed ggplot2, so new geoms of a
+  # later version show up without a catalog change. Required aesthetics stay
+  # empty: a geom's own list ignores what its stat computes (freqpoly needs
+  # no y), so ggplot2's error message is the better hint.
+  if (!is.null(.gd_cache$generic)) return(.gd_cache$generic)
+  # Not drawable from a data frame alone (map, sf, function), deprecated
+  # (errorbarh) or aliases of another name (bin2d, density2d).
+  skip <- c(names(.geom_catalog()), "blank", "map", "sf", "sf_label", "sf_text", "function",
+            "errorbarh", "bin2d", "density2d", "density2d_filled")
+  ns    <- asNamespace("ggplot2")
+  geoms <- setdiff(sub("^geom_", "", grep("^geom_", getNamespaceExports("ggplot2"), value = TRUE)), skip)
+  out   <- list()
+  for (g in sort(geoms)) {
+    fn <- get(paste0("geom_", g), envir = ns)
+    l  <- tryCatch(suppressWarnings(fn()), error = function(e) NULL)
+    if (is.null(l)) next
+    # Only arguments with a plain one-value default get a control; the rest
+    # (mapping, arrow, key_glyph, ...) need code the app cannot build.
+    f <- formals(fn)
+    f <- f[setdiff(names(f), c("mapping", "data", "stat", "position", "...", "na.rm",
+                                "show.legend", "inherit.aes", "key_glyph", "orientation",
+                                "lineend", "linejoin", "linemitre", "arrow", "arrow.fill"))]
+    # Arguments without a default hold the empty symbol, which errors as soon
+    # as it is touched; as.character() shows them as "".
+    f <- f[nzchar(as.character(f))]
+    params <- list()
+    for (p in names(f)) {
+      v <- f[[p]]
+      if (!is.atomic(v) || length(v) != 1 || is.na(v)) next
+      params[[p]] <- if (is.logical(v)) .ctl_check(v) else if (is.numeric(v)) .ctl_numeric(v) else .ctl_text(v)
+    }
+    if ("alpha" %in% names(l$geom$default_aes)) params$alpha <- .ctl_num(1, 0, 1, 0.05)
+    label <- gsub("_", " ", g)
+    out[[g]] <- list(label = paste0(toupper(substr(label, 1, 1)), substring(label, 2)),
+                     aes = character(0), params = params, generic = TRUE)
+  }
+  .gd_cache$generic <- out
+  out
+}
+
+#' @noRd
+.geom_table <- function() {
+  # geom class + stat class (+ position) of every offered geom_*() call, so
+  # an imported layer is matched back to the function that made it.
+  if (!is.null(.gd_cache$table)) return(.gd_cache$table)
+  all  <- c(names(.geom_catalog()), names(.generic_geoms()))
+  rows <- lapply(all, function(g) {
+    l <- suppressWarnings(get(paste0("geom_", g), envir = asNamespace("ggplot2"))())
+    c(name = g, geom = class(l$geom)[1], stat = class(l$stat)[1], pos = class(l$position)[1])
+  })
+  .gd_cache$table <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
+  .gd_cache$table
 }
 
 # ============================================================================ #
@@ -83,13 +159,27 @@
 }
 
 #' @noRd
+.ctl_numeric <- function(default) {
+  # Generic numbers have no known range, so a plain number field instead of
+  # a slider.
+  list(type = "numeric", default = as.numeric(default))
+}
+
+#' @noRd
+.ctl_text <- function(default) {
+  list(type = "text", default = default)
+}
+
+#' @noRd
 .build_ctl_input <- function(id, label, ctl, value = ctl$default) {
   tipped <- .with_tip(label, paste0("param.", label))
   switch(ctl$type,
     num    = .slider_steps(id, tipped, min = ctl$min, max = ctl$max,
                            step = ctl$step, value = value),
-    select = shiny::selectInput(id, tipped, choices = ctl$choices, selected = value),
-    check  = shiny::checkboxInput(id, tipped, value = value)
+    select  = shiny::selectInput(id, tipped, choices = ctl$choices, selected = value),
+    check   = shiny::checkboxInput(id, tipped, value = value),
+    numeric = shiny::numericInput(id, tipped, value = value),
+    text    = shiny::textInput(id, tipped, value = value)
   )
 }
 
@@ -98,8 +188,10 @@
   # A value equal to the default is stored as NULL, see architecture.md.
   # Sliders arrive as integer when the value is whole (JSON), so numbers are
   # cast to double before comparing - identical(1L, 1) is FALSE.
-  numeric <- identical(ctl$type, "num") || (identical(ctl$type, "select") && ctl$numeric)
+  numeric <- ctl$type %in% c("num", "numeric") || (identical(ctl$type, "select") && ctl$numeric)
   value   <- if (numeric) as.numeric(raw) else raw
+  # An emptied number or text field means "back to the default", not NA/"".
+  if (length(value) != 1 || is.na(value) || identical(value, "")) return(NULL)
   if (identical(value, ctl$default)) NULL else value
 }
 

@@ -12,9 +12,6 @@
 .mod_theme_ui <- function(id, theme = .new_spec()$theme) {
   ns    <- shiny::NS(id)
   args  <- theme$args
-  # axis.text.x is stored as quote(element_text(angle = ..)); $ reads the
-  # named argument straight from the call.
-  angle <- if (is.call(args$axis.text.x) && !is.null(args$axis.text.x$angle)) args$axis.text.x$angle else 0
   shiny::tagList(
     shiny::selectInput(ns("base"), .with_tip("Theme", "theme.base"), selected = theme$base,
                        choices = c("Grey" = "theme_grey", "Minimal" = "theme_minimal",
@@ -23,14 +20,20 @@
                                    "Line draw" = "theme_linedraw", "Void" = "theme_void")),
     shiny::numericInput(ns("base_size"), .with_tip("Base font size", "theme.base_size"),
                         value = theme$base_size, min = 6, max = 30),
-    shiny::selectInput(ns("legend"), .with_tip("Legend position", "theme.legend"),
-                       selected = .or_default(args$legend.position, "right"),
-                       choices = c("right", "bottom", "top", "left", "none")),
-    shiny::checkboxInput(ns("grid"), .with_tip("Grid lines", "theme.grid"),
-                         value = is.null(args$panel.grid)),
-    .slider_steps(ns("angle"), .with_tip("x-axis label angle", "theme.angle"),
-                  min = 0, max = 90, step = 15, value = angle)
+    .family_input(ns("family"), .with_tip("Font family", "theme.family"), theme$base_family),
+    shiny::selectInput(ns("grid"), .with_tip("Grid lines", "theme.grid"),
+                       selected = .grid_state(args),
+                       choices = c("All" = "all", "Major only" = "major", "None" = "none")),
+    shiny::checkboxInput(ns("panel_bg"), .with_tip("Panel background", "theme.panel_bg"),
+                         value = is.null(args$panel.background)),
+    shiny::checkboxInput(ns("plot_bg"), .with_tip("Plot background", "theme.plot_bg"),
+                         value = is.null(args$plot.background))
   )
+}
+
+#' @noRd
+.grid_state <- function(args) {
+  if (!is.null(args$panel.grid)) "none" else if (!is.null(args$panel.grid.minor)) "major" else "all"
 }
 
 #' @noRd
@@ -44,19 +47,20 @@
       if (is.na(input$base_size)) return()
       .set_theme(spec, function(t) { t$base_size <- input$base_size; t })
     })
-    shiny::observeEvent(input$legend, ignoreInit = TRUE, {
-      .set_theme_arg(spec, "legend.position",
-                     if (input$legend == "right") NULL else input$legend)
+    shiny::observeEvent(input$family, ignoreInit = TRUE, {
+      .set_theme(spec, function(t) { t$base_family <- input$family; t })
     })
     shiny::observeEvent(input$grid, ignoreInit = TRUE, {
-      .set_theme_arg(spec, "panel.grid", if (input$grid) NULL else quote(element_blank()))
+      # "Major only" blanks the minor lines; "None" blanks the parent element,
+      # which both line kinds inherit from.
+      .set_theme_arg(spec, "panel.grid", if (input$grid == "none") quote(element_blank()))
+      .set_theme_arg(spec, "panel.grid.minor", if (input$grid == "major") quote(element_blank()))
     })
-    shiny::observeEvent(input$angle, ignoreInit = TRUE, {
-      # hjust = 1 right-aligns rotated labels to their tick, which is what
-      # people mean by "rotate the labels".
-      .set_theme_arg(spec, "axis.text.x",
-                     if (input$angle == 0) NULL
-                     else bquote(element_text(angle = .(input$angle), hjust = 1)))
+    shiny::observeEvent(input$panel_bg, ignoreInit = TRUE, {
+      .set_theme_arg(spec, "panel.background", if (!input$panel_bg) quote(element_blank()))
+    })
+    shiny::observeEvent(input$plot_bg, ignoreInit = TRUE, {
+      .set_theme_arg(spec, "plot.background", if (!input$plot_bg) quote(element_blank()))
     })
   })
 }
@@ -76,7 +80,8 @@
 
 #' @noRd
 .set_theme_arg <- function(spec, name, value) {
-  .set_theme(spec, function(t) { t$args[name] <- list(value); t })
+  # [[<- NULL removes the argument, so "back to default" leaves no trace.
+  .set_theme(spec, function(t) { t$args[[name]] <- value; t })
 }
 
 # nolint end

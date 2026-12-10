@@ -65,19 +65,78 @@ test_that("a theme() tweak without complete theme stays on theme_grey", {
 test_that("unsupported parts are listed in a warning", {
   p <- ggplot2::ggplot(mtcars, ggplot2::aes(wt, mpg, colour = factor(cyl))) +
     ggplot2::geom_point(stroke = 2) + ggplot2::geom_smooth() +
-    ggplot2::facet_wrap(~gear) + ggplot2::coord_flip()
+    ggplot2::facet_wrap(~factor(gear)) + ggplot2::coord_radial() +
+    ggplot2::scale_size_area() + ggplot2::scale_colour_brewer(palette = "Set2", name = "Cyl")
   expect_warning(spec <- .spec_from_ggplot(p), "aes\\(colour = factor\\(cyl\\)\\)")
   w <- tryCatch(.spec_from_ggplot(p), warning = conditionMessage)
-  for (part in c("stroke = 2", "layers 2 to 2", "facets", "coordinate system")) {
+  for (part in c("stroke = 2", "facets by several columns or expressions",
+                 "coordinate system", "scale_size_area()", "scale_colour_brewer(name)")) {
     expect_match(w, part, fixed = TRUE)
   }
   expect_identical(spec$mapping, list(x = "wt", y = "mpg"))
 })
 
+test_that("scales, coord, facets and text styles are imported", {
+  # Shaped like a real thesis plot: every part of it has a control now.
+  d <- data.frame(country = rep(c("GER", "USA"), 10), t = rep(1:5, 4))
+  p <- ggplot2::ggplot(d, ggplot2::aes(country, t, colour = country)) +
+    ggplot2::geom_point() +
+    ggplot2::scale_color_brewer(palette = "Set2") +
+    ggplot2::scale_y_continuous(breaks = 1:2, labels = c("early", "late"), limits = c(0, 6)) +
+    ggplot2::labs(title = "", x = "", y = "") +
+    ggplot2::coord_flip() + ggplot2::facet_grid(country ~ ., scales = "free_y") +
+    ggplot2::theme_minimal(base_family = "serif") +
+    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 30, hjust = 1, family = "Times", colour = "grey30"),
+                   plot.title = ggplot2::element_text(size = 16, face = "bold"),
+                   panel.grid.major = ggplot2::element_blank(), panel.grid.minor = ggplot2::element_blank(),
+                   plot.background = ggplot2::element_blank())
+  spec <- .spec_from_ggplot(p, "d")
+  expect_identical(spec$scales$colour, list(palette = "brewer:Set2", discrete = TRUE))
+  expect_identical(spec$scales$y, list(limits = c(0, 6), breaks = c(1, 2), labels = c("early", "late")))
+  expect_identical(spec$coord$type, "flip")
+  expect_identical(spec$facet, list(type = "grid", rows = "country", scales = "free_y"))
+  expect_identical(spec$theme$base_family, "serif")
+  expect_identical(spec$theme$args$panel.grid, quote(element_blank()))
+  expect_identical(spec$theme$args$plot.background, quote(element_blank()))
+  expect_identical(spec$label_style$x_ticks,
+                   list(colour = "#4D4D4D", hjust = 1, angle = 30, family = "Times"))
+  expect_identical(spec$label_style$title, list(size = 16, face = "bold"))
+  expect_true(spec$label_style$x$hidden)
+  expect_null(spec$labs$title)
+  # And back: the generated code rebuilds the same spec.
+  expect_identical(.spec_to_code(roundtrip(spec, d)), .spec_to_code(spec))
+})
+
+test_that("a log axis and viridis palettes are imported", {
+  p <- ggplot2::ggplot(mtcars, ggplot2::aes(wt, mpg, colour = hp)) + ggplot2::geom_point() +
+    ggplot2::scale_x_log10() + ggplot2::scale_colour_viridis_c(option = "A") +
+    ggplot2::facet_wrap(~gear)
+  spec <- .spec_from_ggplot(p)
+  expect_identical(spec$scales$x, list(log = TRUE))
+  expect_identical(spec$scales$colour, list(palette = "viridis:magma", discrete = FALSE))
+  expect_identical(spec$facet, list(type = "wrap", var = "gear"))
+})
+
 test_that("unknown geoms fall back to points with a warning", {
-  p <- ggplot2::ggplot(mtcars, ggplot2::aes(wt, mpg)) + ggplot2::geom_step()
+  p <- ggplot2::ggplot(mtcars, ggplot2::aes(wt)) + ggplot2::stat_ecdf()
   expect_warning(spec <- .spec_from_ggplot(p), "GeomStep layer")
   expect_identical(spec$layers[[1]]$geom, "point")
+})
+
+test_that("several layers, jitter and generic geoms are imported", {
+  p <- ggplot2::ggplot(mtcars, ggplot2::aes(factor(cyl), mpg)) +
+    ggplot2::geom_boxplot(notch = TRUE) +
+    ggplot2::geom_jitter(ggplot2::aes(colour = gear), width = 0.45, height = 0.5, alpha = 0.5) +
+    ggplot2::geom_step(direction = "vh") +
+    ggplot2::geom_bar(position = "dodge", stat = "identity")
+  w <- tryCatch(.spec_from_ggplot(p), warning = conditionMessage)
+  expect_match(w, "dodge position of the col layer", fixed = TRUE)
+  spec <- suppressWarnings(.spec_from_ggplot(p))
+  expect_identical(vapply(spec$layers, `[[`, "", "geom"), c("boxplot", "jitter", "step", "col"))
+  expect_identical(spec$layers[[2]]$params, list(width = 0.45, height = 0.5, alpha = 0.5))
+  expect_identical(spec$layers[[2]]$mapping, list(colour = "gear"))
+  expect_identical(spec$layers[[3]]$params, list(direction = "vh"))
+  expect_true(spec$layers[[1]]$params$notch)
 })
 
 # ============================================================================ #
@@ -101,7 +160,6 @@ test_that("ui starts from an imported spec", {
   spec$labs$title <- "Imported"
   spec$theme$base <- "theme_bw"
   html <- as.character(.build_app_ui(list(mtcars = mtcars), FALSE, spec))
-  expect_match(html, '<option value="histogram" selected>', fixed = TRUE)
   expect_match(html, 'value="Imported"', fixed = TRUE)
   expect_match(html, '<option value="theme_bw" selected>', fixed = TRUE)
 })

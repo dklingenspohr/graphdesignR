@@ -22,3 +22,7 @@ Nicht umsetzen ohne User-OK. Neues unten anhängen.
 - [ ] Pipe-Stil / styler-Formatierung als Code-Option
 - [ ] Kontextuelle Controls (Klick auf Plot-Element)
 - [ ] Mehrsprachige UI (DE)
+- [ ] Simple/Expert-Toggle (aus Stage 06 verschoben): Simple = Kernoptionen, Expert = weitere `theme()`-Elemente (Ränder, Legendenrahmen …)
+- [ ] Zoom per `coord_cartesian(xlim, ylim)` (ohne Daten zu verwerfen)
+- [ ] Labels diskreter Achsen umbenennen (`scale_x_discrete(labels = c(GER = "Germany"))`)
+- [ ] Daten-Ausdruck vor `ggplot()` (Spec `data_expr`, Freitext z.B. `subset(...)`), da ggplot gefilterte Pipe-Daten ohne Code speichert

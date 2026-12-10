@@ -38,18 +38,49 @@ test_that("control values equal to the default become NULL", {
 
 test_that("layer module switches geom and stores changed params only", {
   spec <- shiny::reactiveVal(.new_spec())
-  shiny::testServer(.mod_layer_server, args = list(spec = spec), {
+  shiny::testServer(.mod_layer_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
     session$flushReact()  # mimic the browser's initial input round
-    session$setInputs(geom = "histogram")
+    session$setInputs(g1 = "histogram")
     expect_identical(spec()$layers[[1]]$geom, "histogram")
-    session$setInputs(p_histogram_bins = 20)
+    session$setInputs(p1_histogram_bins = 20)
     expect_identical(spec()$layers[[1]]$params$bins, 20)
-    session$setInputs(p_histogram_bins = 30)
+    session$setInputs(p1_histogram_bins = 30)
     expect_null(spec()$layers[[1]]$params$bins)
     # A stale input of another geom must not write into the current layer.
-    session$setInputs(p_point_size = 4)
+    session$setInputs(p1_point_size = 4)
     expect_null(spec()$layers[[1]]$params$size)
   })
+})
+
+test_that("layer module adds, reorders, overrides aes and deletes layers", {
+  spec <- shiny::reactiveVal(.init_spec("mtcars", mtcars))
+  shiny::testServer(.mod_layer_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
+    session$flushReact()
+    session$setInputs(g1 = "boxplot")
+    session$setInputs(add = 1)
+    session$setInputs(g2 = "jitter")
+    session$setInputs(p2_jitter_width = 0.2, a2_colour = "gear")
+    expect_identical(vapply(spec()$layers, `[[`, "", "geom"), c("boxplot", "jitter"))
+    expect_match(.spec_to_code(spec()), "geom_jitter(aes(colour = gear), width = 0.2)", fixed = TRUE)
+    session$setInputs(up2 = 1)
+    expect_identical(vapply(spec()$layers, `[[`, "", "geom"), c("jitter", "boxplot"))
+    session$setInputs(del1 = 1)
+    expect_identical(vapply(spec()$layers, `[[`, "", "geom"), "boxplot")
+  })
+})
+
+test_that("every generic geom builds parseable code", {
+  for (g in names(.generic_geoms())) {
+    spec <- .new_spec()
+    spec$layers[[1]] <- .new_layer(g)
+    code <- .spec_to_code(spec)
+    expect_no_error(parse(text = code))
+    expect_s3_class(.eval_code(code, mtcars, "mtcars"), "ggplot")
+  }
+  # Generic controls come from the geom's own defaults.
+  expect_identical(.generic_geoms()$step$params$direction, .ctl_text("hv"))
+  expect_identical(.ctl_value(.ctl_numeric(1), NA), NULL)
+  expect_identical(.ctl_value(.ctl_text("hv"), ""), NULL)
 })
 
 test_that("aes module maps and unmaps columns", {
@@ -67,14 +98,17 @@ test_that("theme module writes base, size and theme() args", {
   spec <- shiny::reactiveVal(.new_spec())
   shiny::testServer(.mod_theme_server, args = list(spec = spec), {
     session$flushReact()  # mimic the browser's initial input round
-    session$setInputs(base = "theme_minimal", base_size = 14, legend = "bottom",
-                      grid = FALSE, angle = 45)
+    session$setInputs(base = "theme_minimal", base_size = 14, family = "serif",
+                      grid = "none", plot_bg = FALSE)
     code <- .spec_to_code(spec())
-    expect_match(code, "theme_minimal(base_size = 14)", fixed = TRUE)
-    expect_match(code, 'legend.position = "bottom"', fixed = TRUE)
+    expect_match(code, 'theme_minimal(base_size = 14, base_family = "serif")', fixed = TRUE)
     expect_match(code, "panel.grid = element_blank()", fixed = TRUE)
-    expect_match(code, "axis.text.x = element_text(angle = 45, hjust = 1)", fixed = TRUE)
-    session$setInputs(legend = "right", grid = TRUE, angle = 0)
+    expect_match(code, "plot.background = element_blank()", fixed = TRUE)
+    session$setInputs(grid = "major")
+    code <- .spec_to_code(spec())
+    expect_match(code, "panel.grid.minor = element_blank()", fixed = TRUE)
+    expect_no_match(code, "panel.grid =", fixed = TRUE)
+    session$setInputs(grid = "all", plot_bg = TRUE)
     expect_no_match(.spec_to_code(spec()), "theme(", fixed = TRUE)
   })
 })
@@ -120,6 +154,64 @@ test_that("hiding a label blanks it but keeps its style", {
   })
 })
 
+test_that("rotating x ticks right-aligns them until back at 0 degrees", {
+  spec <- shiny::reactiveVal(.new_spec())
+  shiny::testServer(.mod_labels_server, args = list(spec = spec), {
+    session$flushReact()
+    session$setInputs(x_ticks_cw = 1, x_ticks_family = "mono")
+    session$setInputs(x_ticks_cw = 2)
+    expect_match(.spec_to_code(spec()),
+                 'axis.text.x = element_text(family = "mono", hjust = 1, angle = 30)', fixed = TRUE)
+    session$setInputs(x_ticks_ccw = 1)
+    session$setInputs(x_ticks_ccw = 2, x_ticks_family = "")
+    expect_length(spec()$label_style$x_ticks, 0)
+  })
+})
+
+test_that("scales module writes palettes, axes and coordinates", {
+  spec <- shiny::reactiveVal(.init_spec("mtcars", mtcars))
+  datasets <- list(mtcars = mtcars)
+  shiny::testServer(.mod_scales_server, args = list(spec = spec, datasets = datasets), {
+    session$flushReact()
+    s <- spec(); s$mapping$colour <- "cyl"; spec(s)
+    session$setInputs(colour_palette = "brewer:Blues")
+    session$flushReact()
+    # cyl is numeric, so the continuous brewer form is used.
+    expect_match(.spec_to_code(spec()), 'scale_colour_distiller(palette = "Blues")', fixed = TRUE)
+    session$setInputs(y_min = 10, y_max = NA, y_log = TRUE, y_breaks = "10 = ten\n20\nabc", coord = "flip")
+    code <- .spec_to_code(spec())
+    expect_match(code, 'scale_y_continuous(breaks = c(10, 20), labels = c("ten", "20"), limits = c(10, NA), transform = "log10")',
+                 fixed = TRUE)
+    expect_match(code, "coord_flip()", fixed = TRUE)
+    expect_s3_class(.eval_code(code, mtcars, "mtcars"), "ggplot")
+    session$setInputs(y_min = NA, y_breaks = "", colour_palette = "")
+    expect_identical(spec()$scales$y, list(log = TRUE))
+    expect_match(.spec_to_code(spec()), "scale_y_log10()", fixed = TRUE)
+    expect_null(spec()$scales$colour$palette)
+  })
+})
+
+test_that("facet module writes wrap and grid facets", {
+  spec <- shiny::reactiveVal(.init_spec("mtcars", mtcars))
+  shiny::testServer(.mod_facet_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
+    session$flushReact()
+    session$setInputs(type = "wrap", var = "gear", scales = "free")
+    expect_match(.spec_to_code(spec()), 'facet_wrap(~gear, scales = "free")', fixed = TRUE)
+    session$setInputs(type = "grid", rows = "am", scales = "fixed")
+    expect_match(.spec_to_code(spec()), "facet_grid(am ~ .)", fixed = TRUE)
+    session$setInputs(type = "none")
+    expect_no_match(.spec_to_code(spec()), "facet", fixed = TRUE)
+  })
+})
+
+test_that("breaks text parses values and optional labels", {
+  expect_identical(.parse_breaks("1\n2 = two\n\nx"), list(breaks = c(1, 2), labels = c("1", "two")))
+  expect_identical(.parse_breaks("1\n2"), list(breaks = c(1, 2), labels = NULL))
+  expect_identical(.parse_breaks(""), list(breaks = NULL, labels = NULL))
+  expect_identical(.format_breaks(c(1, 2), c("a", "b = c")), "1 = a\n2 = b = c")
+  expect_identical(.parse_breaks(.format_breaks(c(1, 2), c("a", "b = c")))$labels, c("a", "b = c"))
+})
+
 test_that("label defaults follow the theme, also for blank theme_void axes", {
   d <- .label_defaults(list(base = "theme_grey", base_size = 11), "plot.caption")
   expect_equal(d$size, 8.8)
@@ -135,9 +227,9 @@ test_that("only hex colours reach the generated code", {
 
 test_that("switching to an x-only geom drops y", {
   spec <- shiny::reactiveVal(.init_spec("mtcars", mtcars))
-  shiny::testServer(.mod_layer_server, args = list(spec = spec), {
+  shiny::testServer(.mod_layer_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
     session$flushReact()
-    session$setInputs(geom = "histogram")
+    session$setInputs(g1 = "histogram")
     expect_null(spec()$mapping$y)
     p <- .eval_code(.spec_to_code(spec()), mtcars, "mtcars")
     expect_no_error(ggplot2::ggplot_build(p))
@@ -146,4 +238,78 @@ test_that("switching to an x-only geom drops y", {
 
 test_that("ansi colour codes are stripped from error messages", {
   expect_identical(.strip_ansi("\033[38;5;255mProblem\033[39m"), "Problem")
+})
+
+# ============================================================================ #
+# History And Variants                                                         #
+# ---------------------------------------------------------------------------- #
+# undo restores settled specs, a loaded variant becomes the current spec       #
+# ============================================================================ #
+
+test_that("undo and redo walk the settled specs", {
+  shiny::testServer(.app_server(list(mtcars = mtcars), FALSE), {
+    # The debounce timer starts on the flush after a change, then elapses.
+    settle <- function(title) {
+      s <- spec(); s$labs$title <- title; spec(s)
+      session$flushReact()
+      session$elapse(400)
+    }
+    start <- spec()
+    settle("One")
+    settle("Two")
+    session$setInputs(undo = 1)
+    expect_identical(spec()$labs$title, "One")
+    session$setInputs(undo = 2)
+    expect_identical(spec(), start)
+    session$setInputs(undo = 3)  # nothing left: stays at the start
+    expect_identical(spec(), start)
+    session$elapse(400)
+    session$setInputs(redo = 1)
+    session$setInputs(redo = 2)
+    expect_identical(spec()$labs$title, "Two")
+    # A new change after undo drops the redo branch.
+    session$setInputs(undo = 4)
+    session$elapse(400)
+    settle("Other")
+    session$setInputs(redo = 3)
+    expect_identical(spec()$labs$title, "Other")
+  })
+})
+
+test_that("saved variants can be loaded and deleted", {
+  shiny::testServer(.app_server(list(mtcars = mtcars), FALSE), {
+    s <- spec(); s$theme$base <- "theme_bw"; spec(s)
+    session$setInputs(save_variant = 1)
+    s <- spec(); s$theme$base <- "theme_classic"; spec(s)
+    session$setInputs(save_variant = 2)
+    expect_identical(output$variant_count, "(2)")
+    session$setInputs(variant_load1 = 1)
+    expect_identical(spec()$theme$base, "theme_bw")
+    session$setInputs(variant_del1 = 1)
+    expect_identical(output$variant_count, "(1)")
+    session$setInputs(variant_load1 = 2)
+    expect_identical(spec()$theme$base, "theme_classic")
+  })
+})
+
+test_that("legend titles, legend text style and direction reach the code", {
+  spec <- shiny::reactiveVal(.new_spec())
+  shiny::testServer(.mod_legend_server, args = list(spec = spec), {
+    session$flushReact()
+    session$setInputs(legend_colour = "Cylinders", legend_text_bold = 1,
+                      position = "bottom", direction = "horizontal")
+    code <- .spec_to_code(spec())
+    expect_match(code, 'labs(colour = "Cylinders")', fixed = TRUE)
+    expect_match(code, 'legend.text = element_text(face = "bold")', fixed = TRUE)
+    expect_match(code, 'legend.position = "bottom", legend.direction = "horizontal"', fixed = TRUE)
+    session$setInputs(position = "right", direction = "")
+    expect_no_match(.spec_to_code(spec()), "legend.position", fixed = TRUE)
+  })
+  p <- ggplot2::ggplot(mtcars, ggplot2::aes(wt, mpg, colour = cyl)) + ggplot2::geom_point() +
+    ggplot2::labs(colour = "Cyl") +
+    ggplot2::theme(legend.direction = "horizontal", legend.title = ggplot2::element_text(face = "italic"))
+  back <- .spec_from_ggplot(p)
+  expect_identical(back$labs$colour, "Cyl")
+  expect_identical(back$theme$args$legend.direction, "horizontal")
+  expect_identical(back$label_style$legend, list(face = "italic"))
 })

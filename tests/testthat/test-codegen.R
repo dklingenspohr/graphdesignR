@@ -77,6 +77,25 @@ test_that("full spec parses and evaluates to a ggplot", {
   expect_s3_class(.eval_code(code, mtcars, "mtcars"), "ggplot")
 })
 
+test_that("scales, coord and facets come between layers and labs", {
+  spec <- .new_spec()
+  spec$mapping <- list(x = "wt", y = "mpg", colour = "cyl", fill = "gear")
+  spec$scales  <- list(colour = list(palette = "viridis:magma", discrete = FALSE),
+                       fill   = list(palette = "brewer:Set2", discrete = TRUE),
+                       x      = list(log = TRUE))
+  spec$coord$type <- "polar"
+  spec$facet <- list(type = "wrap", var = "am", rows = "gear")
+  spec$labs$title <- "T"
+  code <- .spec_to_code(spec)
+  expect_identical(code, paste(
+    "ggplot(mtcars, aes(x = wt, y = mpg, colour = cyl, fill = gear))", "geom_point()",
+    'scale_colour_viridis_c(option = "magma")', 'scale_fill_brewer(palette = "Set2")',
+    "scale_x_log10()", "coord_polar()", "facet_wrap(~am)", 'labs(title = "T")', sep = " +\n  "))
+  spec$facet <- list(type = "grid", var = "am", cols = "gear", scales = "free_x")
+  expect_match(.spec_to_code(spec), 'facet_grid(. ~ gear, scales = "free_x")', fixed = TRUE)
+  expect_s3_class(.eval_code(.spec_to_code(spec), mtcars, "mtcars"), "ggplot")
+})
+
 test_that("non-syntactic column and data names get backticks", {
   df <- data.frame(`miles per gallon` = 1:3, `if` = 3:1, check.names = FALSE)
   spec <- .new_spec("my data")

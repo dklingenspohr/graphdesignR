@@ -11,11 +11,60 @@
 #' @noRd
 .label_elements <- function() {
   # Label name -> visible caption and the theme element that styles it.
-  list(title    = list(caption = "Title",    element = "plot.title"),
-       subtitle = list(caption = "Subtitle", element = "plot.subtitle"),
-       caption  = list(caption = "Caption",  element = "plot.caption"),
-       x        = list(caption = "x-axis",   element = "axis.title.x"),
-       y        = list(caption = "y-axis",   element = "axis.title.y"))
+  # text: absent = one text field (labs), FALSE = style only (tick labels,
+  # legend entries), "legend" = one title field per legend aesthetic, all
+  # styled by the single legend.title element.
+  list(title       = list(caption = "Title",    element = "plot.title"),
+       subtitle    = list(caption = "Subtitle", element = "plot.subtitle"),
+       caption     = list(caption = "Caption",  element = "plot.caption"),
+       x           = list(caption = "x-axis",   element = "axis.title.x"),
+       y           = list(caption = "y-axis",   element = "axis.title.y"),
+       x_ticks     = list(caption = "x-axis ticks", element = "axis.text.x", text = FALSE,
+                          angle = TRUE, preview = "Tick labels"),
+       y_ticks     = list(caption = "y-axis ticks", element = "axis.text.y", text = FALSE,
+                          angle = TRUE, preview = "Tick labels"),
+       legend      = list(caption = "Titles", element = "legend.title", text = "legend"),
+       legend_text = list(caption = "Entries", element = "legend.text", text = FALSE,
+                          preview = "Labels next to the keys"))
+}
+
+#' @noRd
+.label_rows <- function(legend = FALSE) {
+  # Labels tab rows, or (legend = TRUE) the legend rows of the Layers tab.
+  rows <- c("legend", "legend_text")
+  if (legend) rows else setdiff(names(.label_elements()), rows)
+}
+
+#' @noRd
+.label_kind <- function(el) {
+  if (is.null(el$text)) "text" else if (isFALSE(el$text)) "none" else "legend"
+}
+
+#' @noRd
+.text_labels <- function() {
+  els <- .label_elements()
+  names(els)[vapply(els, .label_kind, character(1)) == "text"]
+}
+
+#' @noRd
+.legend_aes <- function() {
+  c("colour", "fill", "size", "shape")
+}
+
+#' @noRd
+.family_choices <- function(current = "") {
+  # The three families every graphics device knows; any other installed font
+  # can be typed in (selectize create), and an imported one is kept listed.
+  fams <- c("Default" = "", "sans" = "sans", "serif" = "serif", "mono" = "mono")
+  current <- .or_empty(current)
+  if (!current %in% fams) fams <- c(fams, structure(current, names = current))
+  fams
+}
+
+#' @noRd
+.family_input <- function(id, label, current) {
+  shiny::selectizeInput(id, label, choices = .family_choices(current), selected = .or_empty(current),
+                        width = "100%", options = list(create = TRUE))
 }
 
 #' @noRd
@@ -24,13 +73,18 @@
 }
 
 #' @noRd
-.mod_labels_ui <- function(id, labs = .new_spec()$labs) {
+.mod_labels_ui <- function(id, labs = .new_spec()$labs, label_style = list(),
+                           which = .label_rows()) {
+  # which: the rows this instance shows; the legend rows live in the Layers
+  # tab as a second instance of the same module.
   ns  <- shiny::NS(id)
-  els <- .label_elements()
+  els <- .label_elements()[which]
   key <- function(text) shiny::span(class = "gd-lab-key", text)
   rows <- lapply(names(els), function(l) {
     nid  <- function(suffix) ns(paste0(l, "_", suffix))
     body <- nid("body")
+    kind  <- .label_kind(els[[l]])
+    angle <- isTRUE(els[[l]]$angle)
     shiny::div(
       id    = nid("row"),
       class = "gd-lab",
@@ -54,9 +108,18 @@
       shiny::div(
         id    = body,
         class = "collapse",
-        shiny::div(class = "gd-lab-input",
-                   shiny::textInput(ns(l), NULL, value = .or_empty(labs[[l]]), width = "100%",
-                                    placeholder = paste(els[[l]]$caption, "text"))),
+        if (kind == "text") shiny::div(class = "gd-lab-input",
+                                       shiny::textInput(ns(l), NULL, value = .or_empty(labs[[l]]), width = "100%",
+                                                        placeholder = paste(els[[l]]$caption, "text"))),
+        # One title per legend; empty keeps the column name ggplot2 shows.
+        if (kind == "legend") shiny::div(class = "gd-lab-grid mb-2", lapply(.legend_aes(), function(a) {
+          # display: contents keeps key and field as two grid cells while one
+          # wrapper can hide both (d-none) when nothing is mapped to `a`.
+          shiny::div(id = ns(paste0("legend_", a, "_pair")), style = "display: contents;",
+                     key(a),
+                     shiny::div(shiny::textInput(ns(paste0("legend_", a)), NULL, value = .or_empty(labs[[a]]),
+                                                 width = "100%", placeholder = "Column name")))
+        })),
         # One named row per property: a bare icon toolbar was hard to map
         # to what each button changes.
         shiny::div(
@@ -71,49 +134,97 @@
           key("Colour"),
           shiny::div(.colour_dot(nid("colour")),
                      shiny::uiOutput(nid("colour_text"), inline = TRUE, class = "small")),
+          key("Font"),
+          shiny::div(.family_input(nid("family"), NULL, label_style[[l]]$family)),
           key("Alignment"),
           shiny::div(lapply(names(.align_positions()), function(pos) {
             .icon_button(nid(pos), shiny::icon(paste0("align-", pos)), paste0("style.", pos))
-          }))
+          })),
+          if (angle) key("Angle"),
+          if (angle) shiny::div(.icon_button(nid("ccw"), "\u2212", "style.angle"),
+                                shiny::span(class = "gd-size", shiny::uiOutput(nid("angle"), inline = TRUE)),
+                                .icon_button(nid("cw"), "+", "style.angle"))
         )
       )
     )
   })
-  shiny::tagList(shiny::uiOutput(ns("count"), class = "gd-tab-sub"), rows)
+  shiny::tagList(if (any(which %in% .text_labels())) shiny::uiOutput(ns("count"), class = "gd-tab-sub"),
+                 rows)
 }
 
 #' @noRd
-.mod_labels_server <- function(id, spec) {
+.mod_labels_server <- function(id, spec, resync = function() 0L, which = .label_rows()) {
   shiny::moduleServer(id, function(input, output, session) {
-    els <- .label_elements()
+    els <- .label_elements()[which]
     lapply(names(els), function(l) {
-      inp <- function(suffix) input[[paste0(l, "_", suffix)]]
-      out <- paste0(l, "_")
-
-      shiny::observeEvent(input[[l]], ignoreInit = TRUE, {
+      inp  <- function(suffix) input[[paste0(l, "_", suffix)]]
+      out  <- paste0(l, "_")
+      kind <- .label_kind(els[[l]])
+      text <- kind == "text"
+      # "" is stored as NULL, the spec's one way of saying "not set".
+      set_lab <- function(name, v) {
         s <- spec()
-        s$labs[l] <- list(input[[l]])
+        s$labs[name] <- list(if (nzchar(v)) v)
         spec(s)
-      })
+      }
+      if (text) shiny::observeEvent(input[[l]], ignoreInit = TRUE, set_lab(l, input[[l]]))
+      if (kind == "legend") {
+        for (a in .legend_aes()) local({
+          a <- a
+          shiny::observeEvent(input[[paste0("legend_", a)]], ignoreInit = TRUE,
+                              set_lab(a, input[[paste0("legend_", a)]]))
+        })
+        # Only legends that exist get a title field: an aesthetic mapped in
+        # the plot or in any layer.
+        shiny::observe({
+          resync()
+          used <- .legend_aes_used(spec())
+          session$sendCustomMessage("gd-ui", list(classes = lapply(.legend_aes(), function(a) {
+            list(id = session$ns(paste0("legend_", a, "_pair")), cls = "d-none", on = !a %in% used)
+          })))
+        })
+      }
 
       style    <- shiny::reactive(.or_default(spec()$label_style[[l]], list()))
       defaults <- shiny::reactive(.label_defaults(spec()$theme, els[[l]]$element))
-      set <- function(field, value) {
+      # set(size = 12, hjust = NULL): several fields in one spec write, so a
+      # combined change (angle plus alignment) renders once.
+      set <- function(...) {
         s  <- spec()
         st <- .or_default(s$label_style[[l]], list())
-        st[field] <- list(value)
-        s$label_style[[l]] <- Filter(Negate(is.null), st)
+        st[names(list(...))] <- list(...)
+        st <- Filter(Negate(is.null), st)
+        s$label_style[[l]] <- if (length(st)) st
         spec(s)
       }
 
-      shiny::observeEvent(inp("eye"), set("hidden", if (isTRUE(style()$hidden)) NULL else TRUE))
+      shiny::observeEvent(inp("eye"), set(hidden = if (isTRUE(style()$hidden)) NULL else TRUE))
+
+      shiny::observeEvent(inp("family"), ignoreInit = TRUE, {
+        set(family = if (!identical(inp("family"), "")) inp("family"))
+      })
+
+      # Rotated x ticks only line up with their tick when right-aligned, so
+      # the first rotation also sets hjust = 1 unless an alignment was chosen;
+      # back at 0 degrees that automatic alignment is dropped again.
+      step_angle <- function(by) {
+        new   <- min(90, max(-90, .or_default(style()$angle, 0) + by))
+        hjust <- style()$hjust
+        if (l == "x_ticks") {
+          if (new != 0 && is.null(hjust)) hjust <- 1
+          if (new == 0 && identical(hjust, 1)) hjust <- NULL
+        }
+        set(angle = if (new != 0) new, hjust = hjust)
+      }
+      shiny::observeEvent(inp("cw"),  step_angle(15))
+      shiny::observeEvent(inp("ccw"), step_angle(-15))
 
       # Sizes step in whole points from the rounded theme default; landing on
       # the default again stores NULL so no size appears in the code.
       step_size <- function(by) {
         d   <- defaults()$size
         new <- min(72, max(4, .or_default(style()$size, round(d)) + by))
-        set("size", if (new == d) NULL else new)
+        set(size = if (new == d) NULL else new)
       }
       shiny::observeEvent(inp("plus"),  step_size(1))
       shiny::observeEvent(inp("minus"), step_size(-1))
@@ -123,7 +234,7 @@
         bold   <- grepl("bold", f)   != (part == "bold")
         italic <- grepl("italic", f) != (part == "italic")
         face   <- if (bold && italic) "bold.italic" else if (bold) "bold" else if (italic) "italic" else "plain"
-        set("face", if (face == defaults()$face) NULL else face)
+        set(face = if (face == defaults()$face) NULL else face)
       }
       shiny::observeEvent(inp("bold"),   toggle_face("bold"))
       shiny::observeEvent(inp("italic"), toggle_face("italic"))
@@ -131,14 +242,19 @@
       lapply(names(.align_positions()), function(pos) {
         shiny::observeEvent(inp(pos), {
           h <- .align_positions()[[pos]]
-          set("hjust", if (h == defaults()$hjust) NULL else h)
+          set(hjust = if (h == defaults()$hjust) NULL else h)
         })
       })
 
       # ignoreNULL = FALSE: a double-click on the dot sends "" to reset.
       shiny::observeEvent(inp("colour"), ignoreInit = TRUE, ignoreNULL = FALSE, {
         v <- inp("colour")
-        set("colour", if (length(v) && grepl("^#[0-9A-Fa-f]{6}$", v)) v else NULL)
+        set(colour = if (length(v) && grepl("^#[0-9A-Fa-f]{6}$", v)) v else NULL)
+      })
+
+      output[[paste0(out, "angle")]] <- shiny::renderUI({
+        v <- style()$angle
+        if (is.null(v)) shiny::span(class = "text-muted", "0\u00b0") else paste0(v, "\u00b0")
       })
 
       output[[paste0(out, "size")]] <- shiny::renderUI({
@@ -151,12 +267,18 @@
         if (is.null(v)) shiny::span(class = "text-muted", defaults()$colour) else toupper(v)
       })
       output[[paste0(out, "preview")]] <- shiny::renderUI({
-        .label_preview(l, spec()$labs[[l]], spec()$mapping, isTRUE(style()$hidden))
+        hidden  <- isTRUE(style()$hidden)
+        content <- switch(kind,
+          none   = els[[l]]$preview,
+          legend = .legend_preview(spec()$labs, spec()$mapping, .legend_aes_used(spec())),
+          text   = return(.label_preview(l, spec()$labs[[l]], spec()$mapping, hidden)))
+        if (hidden) shiny::tags$s(content) else content
       })
 
       # Buttons and the text field mirror the spec through one message, so
       # their look always matches the code, also after import or undo.
       shiny::observe({
+        resync()  # restored controls start unstyled
         st  <- style()
         d   <- defaults()
         f   <- .or_default(st$face, d$face)
@@ -172,14 +294,15 @@
         }
         session$sendCustomMessage("gd-ui", list(
           classes = cls,
-          css     = list(list(id = session$ns(l), css = .label_css(f, h, st$colour)))
+          css     = if (text) list(list(id = session$ns(l), css = .label_css(f, h, st$colour)))
         ))
       })
     })
 
     output$count <- shiny::renderText({
-      n <- sum(vapply(spec()$labs[names(els)], function(x) nzchar(.or_empty(x)), logical(1)))
-      paste(n, "of", length(els), "set")
+      labs <- .text_labels()
+      n <- sum(vapply(spec()$labs[labs], function(x) nzchar(.or_empty(x)), logical(1)))
+      paste(n, "of", length(labs), "labels set")
     })
   })
 }
@@ -200,7 +323,25 @@
   list(size   = .or_default(e$size, theme$base_size),
        hjust  = .or_default(e$hjust, 0.5),
        face   = .or_default(e$face, "plain"),
-       colour = .or_default(e$colour, "black"))
+       # ggplot2 >= 4.0 themes give colours as #RRGGBBAA; opaque ones are shown
+       # the way people type them.
+       colour = sub("^(#[0-9A-Fa-f]{6})FF$", "\\1", .or_default(e$colour, "black")))
+}
+
+#' @noRd
+.legend_aes_used <- function(spec) {
+  maps <- c(list(spec$mapping), lapply(spec$layers, `[[`, "mapping"))
+  intersect(.legend_aes(), unlist(lapply(maps, function(m) names(.drop_empty(m)))))
+}
+
+#' @noRd
+.legend_preview <- function(labs, mapping, used = intersect(.legend_aes(), names(.drop_empty(mapping)))) {
+  # One entry per mapped legend aesthetic: its title, or the column ggplot2
+  # uses when none is set.
+  if (length(used) == 0) return("No legend: map colour, fill, size or shape")
+  paste(vapply(used, function(a) {
+    if (nzchar(.or_empty(labs[[a]]))) labs[[a]] else paste("Auto:", .or_default(mapping[[a]], "layer column"))
+  }, character(1)), collapse = " \u00b7 ")
 }
 
 #' @noRd
@@ -231,16 +372,19 @@
 # ============================================================================ #
 
 #' @noRd
-.element_text_call <- function(size = NULL, colour = NULL, face = NULL, hjust = NULL) {
+.element_text_call <- function(size = NULL, colour = NULL, face = NULL, hjust = NULL,
+                               angle = NULL, family = NULL) {
   # Colour comes from the browser via setInputValue, so only a strict hex
   # value is accepted; anything else counts as unset.
   if (!is.null(colour) && !grepl("^#[0-9A-Fa-f]{6}$", colour)) colour <- NULL
   # numericInput and JSON send whole numbers as integer; as.numeric keeps
   # "18L" out of the generated code.
-  args <- list(size   = if (length(size) && !is.na(size)) as.numeric(size),
+  args <- list(family = if (!identical(family, "")) family,
+               size   = if (length(size) && !is.na(size)) as.numeric(size),
                colour = colour,
                face   = if (!identical(face, "")) face,
-               hjust  = if (!is.null(hjust) && !identical(hjust, "")) as.numeric(hjust))
+               hjust  = if (!is.null(hjust) && !identical(hjust, "")) as.numeric(hjust),
+               angle  = if (!is.null(angle)) as.numeric(angle))
   args <- Filter(Negate(is.null), args)
   if (length(args) == 0) return(NULL)
   as.call(c(as.name("element_text"), args))

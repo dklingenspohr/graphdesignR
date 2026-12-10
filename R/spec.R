@@ -16,13 +16,17 @@
     data_name = data_name,
     mapping   = list(),
     layers    = list(.new_layer()),
-    labs      = list(title = NULL, subtitle = NULL, caption = NULL, x = NULL, y = NULL),
-    theme     = list(base = "theme_grey", base_size = 11, args = list()),
-    # Per-label font style (size, colour, face, hjust, hidden); kept apart
-    # from theme$args so hiding a label does not lose its style.
+    labs      = list(title = NULL, subtitle = NULL, caption = NULL, x = NULL, y = NULL,
+                     colour = NULL, fill = NULL, size = NULL, shape = NULL),
+    theme     = list(base = "theme_grey", base_size = 11, base_family = "", args = list()),
+    # Per-label font style (size, colour, face, hjust, angle, family, hidden);
+    # kept apart from theme$args so hiding a label does not lose its style.
     label_style = list(),
+    # facet: type none / wrap (var) / grid (rows, cols), scales = "free"...
     facet     = list(type = "none"),
     coord     = list(type = "cartesian"),
+    # scales: colour/fill = list(palette = "brewer:Set2", discrete = TRUE),
+    # x/y = list(limits, log, breaks, labels)
     scales    = list()
   )
 }

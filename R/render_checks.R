@@ -17,9 +17,10 @@
   for (layer in spec$layers) {
     # Layer mappings override the global ones, as in ggplot2.
     mapping <- spec$mapping
-    mapping[names(layer$mapping)] <- layer$mapping
+    layer_map <- .drop_empty(layer$mapping)
+    mapping[names(layer_map)] <- layer_map
     mapping <- .drop_empty(mapping)
-    cols    <- unlist(mapping, use.names = FALSE)
+    cols    <- c(unlist(mapping, use.names = FALSE), .facet_vars(spec$facet))
     absent  <- setdiff(cols, names(data))
     if (length(absent)) {
       return(sprintf("Cannot render: the column %s does not exist in %s. Pick another column under Aesthetics.",

@@ -16,15 +16,18 @@ Eine Wahrheit: `spec`. UI schreibt nur in `spec`, Plot und Code lesen nur aus `s
 spec <- list(
   data_name = "mtcars",                     # Symbol im generierten Code
   mapping   = list(x = "wt", y = "mpg"),    # global aes, Spaltennamen als String
-  layers    = list(                         # v0.1: genau 1 Element
+  layers    = list(                         # beliebig viele; Reihenfolge = Zeichenreihenfolge
     list(geom = "point", mapping = list(), params = list(size = 2))
   ),
   labs      = list(title = NULL, subtitle = NULL, caption = NULL, x = NULL, y = NULL),
-  theme     = list(base = "theme_grey", base_size = 11, args = list()),  # args -> theme(...)
-  label_style = list(),  # pro Label: size, colour, face, hjust, hidden; überschreibt theme$args
-  facet     = list(type = "none"),          # Stage 08: wrap/grid
-  coord     = list(type = "cartesian"),     # Stage 08: flip/polar
-  scales    = list()                        # Stage 08
+  theme     = list(base = "theme_grey", base_size = 11, base_family = "",
+                   args = list()),          # args -> theme(...): legend, grid, Hintergründe
+  label_style = list(),  # pro Label (title, subtitle, caption, x, y, x_ticks, y_ticks):
+                         # size, colour, face, hjust, angle, family, hidden
+  facet     = list(type = "none"),          # wrap: var | grid: rows, cols; scales = "free"...
+  coord     = list(type = "cartesian"),     # flip / polar
+  scales    = list()                        # colour/fill: palette = "brewer:Set2", discrete
+                                            # x/y: limits, log, breaks, labels
 )
 ```
 
@@ -34,6 +37,9 @@ Regeln:
 - `theme()`-Elemente als Sprachobjekt speichern: `args = list(axis.text.x = quote(element_text(angle = 45)))`.
 - Vorschau-Breite/-Höhe gehören **nicht** in `spec` (kein Teil des Codes).
 - Neue Felder: immer mit Default in `.new_spec()`, sonst bricht Codegen.
+- `labs(x = "")` gibt es in der Spec nicht: leer = `NULL` (auto); Ausblenden läuft über `label_style$x$hidden` (Import übersetzt `""` dorthin).
+- Theme-Vergleiche mit `identical()`, nie `all.equal()`: ggplot2 ≥ 4.0-Elemente sind S7-Objekte, `all.equal()` hält sie immer für gleich.
+- `observeEvent(spec()$feld, …)` feuert bei jeder Spec-Änderung, nicht nur bei Änderung von `feld` – auf echten Wechsel selbst prüfen.
 
 ## Dateien (Ziel)
 

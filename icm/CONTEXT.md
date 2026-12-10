@@ -1,6 +1,6 @@
 # graphdesignR - the pipeline
 
-Paketgerüst → Spec/Code-Kern → App-Hülle → Controls → Import → Addin/Doku → CRAN v0.1 → Ausbau v0.2.
+Paketgerüst → Spec/Code-Kern → App-Hülle → Controls → Import → Ausbau → Addin/Doku → CRAN v0.1.0 (erster Release erst mit fertigem Design).
 
 | Stage | Job | Check |
 |---|---|---|
@@ -9,13 +9,13 @@ Paketgerüst → Spec/Code-Kern → App-Hülle → Controls → Import → Addin
 | `03_app-shell` | App-Layout, Daten, Plot-Vorschau, Code-Panel, Copy-Button | Script + User |
 | `04_controls-mvp` | MVP-Controls: Geom (1 Layer, kuratiert), Aes, Labels, Theme-Basics | Script + User |
 | `05_ggplot-import` | Bestehendes ggplot-Objekt → Spec | Script |
-| `06_addin-docs` | RStudio-Addin, roxygen-Doku, README, Beispiele | Script |
-| `07_cran-check` | `R CMD check --as-cran` 0/0/0, Release v0.1.0 vorbereiten | Script + User |
-| `08_more-controls` | Scales/Farben, Facets, Coords, Simple/Expert-Toggle | Script + User |
-| `09_layers-generic` | Mehrere Layer + alle Geoms (Hybrid generisch) | Script + User |
-| `10_undo-snapshots` | Undo/Redo + Varianten-Snapshots vergleichen | Script + User |
+| `06_more-controls` | Scales/Farben, Facets, Coords, Fonts/Achsentext/Grid, Simple/Expert-Toggle | Script + User |
+| `07_layers-generic` | Mehrere Layer + alle Geoms (Hybrid generisch) | Script + User |
+| `08_undo-snapshots` | Undo/Redo + Varianten-Snapshots vergleichen | Script + User |
+| `09_addin-docs` | RStudio-Addin, roxygen-Doku, README, Beispiele | Script |
+| `10_cran-check` | `R CMD check --as-cran` 0/0/0, Release v0.1.0 vorbereiten | Script + User |
 
-Nach `10`: `07_cran-check` erneut durchlaufen für v0.2.0.
+Spätere Releases: `10_cran-check` erneut durchlaufen.
 
 Jede Stage hält Inputs, Prozess, Output und Check in ihrem eigenen `CONTEXT.md`.
 

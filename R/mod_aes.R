@@ -16,7 +16,7 @@
 #' @noRd
 .mod_aes_ui <- function(id, data, mapping, geom = "point") {
   ns <- shiny::NS(id)
-  required <- .geom_catalog()[[geom]]$aes
+  required <- .geom_info(geom)$aes
   lapply(.aes_names(), function(a) {
     shiny::selectInput(ns(a), .aes_label(ns, a, a %in% required),
                        choices = .column_choices(data), selected = .or_empty(mapping[[a]]))
@@ -29,13 +29,18 @@
     lapply(.aes_names(), function(a) {
       shiny::observeEvent(input[[a]], ignoreInit = TRUE, {
         s <- spec()
-        s$mapping[a] <- list(if (identical(input[[a]], "")) NULL else input[[a]])
+        s$mapping[[a]] <- if (!identical(input[[a]], "")) input[[a]]
         spec(s)
       })
     })
 
     # Columns differ per dataset, so the choices follow the spec's data_name.
+    # observeEvent fires on every spec change; resending all choices each
+    # time would rebuild every dropdown, so only real switches count.
+    last <- shiny::isolate(spec()$data_name)
     shiny::observeEvent(spec()$data_name, ignoreInit = TRUE, {
+      if (identical(spec()$data_name, last)) return()
+      last <<- spec()$data_name
       data <- datasets[[spec()$data_name]]
       for (a in .aes_names()) {
         shiny::updateSelectInput(session, a, choices = .column_choices(data),
@@ -56,8 +61,8 @@
     # Required aesthetics are starred so beginners see why a plot fails.
     # Only the star is toggled: updateSelectInput(label =) would replace the
     # label with plain text and drop its tooltip.
-    shiny::observeEvent(spec()$layers[[1]]$geom, {
-      required <- .geom_catalog()[[spec()$layers[[1]]$geom]]$aes
+    shiny::observeEvent(spec()$layers, {
+      required <- unique(unlist(lapply(spec()$layers, function(l) .geom_info(l$geom)$aes)))
       session$sendCustomMessage("gd-required", list(
         all = as.list(session$ns(paste0(.aes_names(), "_req"))),
         on  = as.list(session$ns(paste0(required, "_req")))

@@ -13,17 +13,23 @@
   c(
     "section.Layers"     = "Choose the geometric object that draws the data and tune how it looks.",
     "section.Aesthetics" = "Map data columns to visual properties such as position, colour or size.",
-    "section.Scales"     = "Control how data values become axes, colours and sizes (coming later).",
+    "section.Scales"     = "Control how data values become colours and axes, and the coordinate system.",
     "section.Theme"      = "Overall look of the plot: background, fonts, legend and grid lines.",
-    "section.Labels"     = "Titles and axis labels, each with its own font styling.",
+    "section.Labels"     = "Titles, axis labels and tick labels, each with its own font styling.",
     "dataset"            = "Example data to try the app with.",
-    "geom"               = "Geometric object that represents each observation.",
+    "geom"               = "Geometric object that represents each observation. Hover a common one for an example.",
+    "layer.add"          = "Add another layer on top, e.g. points over boxplots or a smooth line over points.",
+    "layer.up"           = "Draw this layer earlier, so later layers cover it.",
+    "layer.down"         = "Draw this layer later, on top of the earlier ones.",
+    "layer.delete"       = "Remove this layer.",
+    "layer.aes"          = "Columns used by this layer only; empty takes the plot's aesthetics.",
+    "param.height"       = "Vertical jitter: how far points are moved up or down at random.",
     "param.size"         = "Size of points or text.",
     "param.alpha"        = "Opacity from 0 (fully transparent) to 1 (solid).",
     "param.shape"        = "Symbol used for each point.",
     "param.linewidth"    = "Thickness of lines.",
     "param.linetype"     = "Pattern of lines: solid, dashed, dotted and so on.",
-    "param.width"        = "Bar width relative to the space between bars.",
+    "param.width"        = "Bar width relative to the space between bars; for jitter how far points move sideways.",
     "param.bins"         = "Number of intervals the x range is split into.",
     "param.notch"        = "Notches show a confidence interval around the median.",
     "param.varwidth"     = "Box width proportional to the square root of the group size.",
@@ -43,8 +49,27 @@
     "theme.base"         = "Complete theme that sets the overall look.",
     "theme.base_size"    = "Base font size in points; all text scales with it.",
     "theme.legend"       = "Where the legend is placed, or hide it.",
-    "theme.grid"         = "Show or hide the background grid lines.",
-    "theme.angle"        = "Rotate the tick labels on the x axis, useful for long category names.",
+    "theme.legend_dir"   = "Stack legend keys vertically or side by side; automatic follows the position.",
+    "label.legend"       = "Titles of the colour, fill, size and shape legends; empty keeps the column name.",
+    "label.legend_text"  = "Labels next to the legend keys.",
+    "legend.placement"   = "Where the legend sits and whether its keys stack or run side by side.",
+    "theme.grid"         = "Background grid lines: all, only the major ones at the labelled ticks, or none.",
+    "theme.family"       = "Font family for all text; type a name to use another installed font.",
+    "theme.panel_bg"     = "Background behind the data area.",
+    "theme.plot_bg"      = "Background of the whole plot, including titles and legend.",
+    "facet.type"         = "Split the plot into small panels, one per group of the data.",
+    "facet.var"          = "Column whose values each get their own panel.",
+    "facet.rows"         = "Column whose values become rows of panels.",
+    "facet.cols"         = "Column whose values become columns of panels.",
+    "facet.scales"       = "Shared axes make panels comparable; free axes fit each panel's own range.",
+    "scale.colour"       = "Colour palette for the column mapped to colour.",
+    "scale.fill"         = "Colour palette for the column mapped to fill.",
+    "scale.limits"       = "Lowest and highest value on the axis; empty keeps the data range. Data outside is dropped.",
+    "scale.log"          = "Logarithmic axis (base 10) for values that span several orders of magnitude.",
+    "scale.breaks"       = "One tick per line: a value, optionally followed by = and its label, e.g. 1 = Low.",
+    "coord"              = "Flip swaps the x and y axes; polar wraps the plot into a circle.",
+    "label.x_ticks"      = "The values printed along the horizontal axis.",
+    "label.y_ticks"      = "The values printed along the vertical axis.",
     "label.title"        = "Main title above the plot.",
     "label.subtitle"     = "Smaller second line below the title.",
     "label.caption"      = "Note below the plot, e.g. the data source.",
@@ -57,7 +82,13 @@
     "style.left"         = "Align left.",
     "style.center"       = "Align centre.",
     "style.right"        = "Align right.",
-    "style.hidden"       = "Show or hide this label in the plot; the text is kept."
+    "style.hidden"       = "Show or hide this label in the plot; the text is kept.",
+    "style.angle"        = "Rotate the text in steps of 15 degrees.",
+    "history.undo"       = "Undo the last change.",
+    "history.redo"       = "Redo the change you just undid.",
+    "variant.save"       = "Keep the current design as a variant to compare later (up to four).",
+    "variant.compare"    = "Show the saved variants side by side and continue from one of them.",
+    "variant.delete"     = "Remove this variant."
   )
 }
 
@@ -152,6 +183,14 @@
     v = parseFloat(Math.min(o.max, Math.max(o.min, v)).toFixed(10));
     s.update({from: v});
     el.trigger('change');
+  }
+
+  // Palette select: a colour strip before the name (selectize render hook);
+  // window.gdPal maps each choice value to its hex colours.
+  function gdSwatch(d, esc) {
+    var c = (window.gdPal || {})[d.value] || [];
+    var s = c.map(function(x) { return '<i style=\"background:' + x + '\"></i>'; }).join('');
+    return '<div>' + (s ? '<span class=\"gd-swatch\">' + s + '</span>' : '') + esc(d.label) + '</div>';
   }
 
   // Show the required-aesthetic stars named in m.on, hide the others.

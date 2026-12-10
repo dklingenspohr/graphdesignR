@@ -15,7 +15,7 @@ Do NOT load: Shiny-Code, Stages 03+.
 4. Default-Unterdrückung: Argument gleich Default oder `NULL` → weglassen. Leere `labs()`/`theme()` → weglassen.
 5. Werte sicher formatieren (`deparse()`/`encodeString()`), Spaltennamen mit Sonderzeichen in Backticks.
 6. Tests: Minimal-Spec → erwarteter String; jeder Feldtyp einmal; `parse(text = code)` klappt; `eval` liefert `ggplot`-Objekt; Spaltenname mit Leerzeichen.
-7. Grenzen: nur Felder aus v0.1 (1 Layer, aes, labs, theme). Facet/Coord/Scales als Felder vorhanden, aber Codegen erst Stage 08.
+7. Grenzen: nur Felder aus v0.1 (1 Layer, aes, labs, theme). Facet/Coord/Scales als Felder vorhanden, aber Codegen erst Stage 06.
 
 ## Outputs
 - `R/spec.R`, `R/codegen.R`, `tests/testthat/test-codegen.R`

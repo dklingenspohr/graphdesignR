@@ -1,4 +1,4 @@
-# 09_layers-generic - mehrere Layer, alle Geoms
+# 07_layers-generic - mehrere Layer, alle Geoms
 
 One job: Spec auf beliebig viele Layer erweitern und alle ggplot2-Geoms verfügbar machen (Hybrid: kuratiert + generisch).
 
@@ -9,9 +9,9 @@ One job: Spec auf beliebig viele Layer erweitern und alle ggplot2-Geoms verfügb
 Do NOT load: Undo.
 
 ## Process
-1. Stop, falls `08_more-controls/output/check.md` nicht `pass`.
+1. Stop, falls `06_more-controls/output/check.md` nicht `pass`.
 2. `mod_layer` mehrfach instanziierbar: Layer hinzufügen, löschen, Reihenfolge ändern; je Layer eigenes aes-Override.
-3. Generischer Pfad: alle `geom_*`/`stat_*` aus `ls(asNamespace("ggplot2"))`; Parameter aus `formals()` + `Geom$default_aes`; Inputs nach Typ (numeric → numericInput, logical → checkbox, sonst textInput). Kuratierte Geoms behalten ihre schönen Controls.
+3. Generischer Pfad: alle `geom_*`/`stat_*` aus `ls(asNamespace("ggplot2"))`; Parameter aus `formals()` + `Geom$default_aes`; Inputs nach Typ (numeric → numericInput, logical → checkbox, sonst textInput). Kuratierte Geoms behalten ihre schönen Controls. `jitter` kuratiert ergänzen (width, height, size, alpha; Import: `GeomPoint` + `PositionJitter`; Vorschau-PNG in `data-raw/geom_previews.R`).
 4. Codegen + Import (Stage 05) auf mehrere Layer erweitern.
 5. Tests: 3-Layer-Spec → Code → eval; jedes generische Geom erzeugt parse-baren Code.
 6. Grenzen: keine Extension-Pakete (ggrepel etc.) → `later.md`.

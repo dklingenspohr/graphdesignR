@@ -16,7 +16,7 @@ Do NOT load: Import, Multi-Layer, Undo.
 5. `mod_labels`: title, subtitle, caption, x, y.
 6. `mod_theme`: Basis-Theme (grey, minimal, classic, bw, light, dark, void), base_size, legend.position, Gridlines an/aus, Achsentext-Winkel.
 7. Codegen erweitern, falls Felder fehlen; Tests je Modul via `testServer`.
-8. Grenzen: kein Scales/Facets/Coords, kein Expert-Modus (→ Stage 08).
+8. Grenzen: kein Scales/Facets/Coords, kein Expert-Modus (→ Stage 06).
 
 ## Outputs
 - `R/geom_catalog.R`, `R/mod_layer.R`, `R/mod_aes.R`, `R/mod_labels.R`, `R/mod_theme.R`, Tests

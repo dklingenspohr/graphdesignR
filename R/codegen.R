@@ -16,9 +16,11 @@
                                       .fmt_aes(spec$mapping)), collapse = ", "), ")")
   parts <- c(head,
              vapply(spec$layers, .fmt_layer, character(1)),
+             .fmt_scales(spec$scales),
+             .fmt_coord(spec$coord),
+             .fmt_facet(spec$facet),
              .fmt_labs(spec$labs),
              .fmt_theme(spec$theme, spec$label_style))
-  # ponytail: facet, coord and scales are ignored until stage 08 adds them.
   paste(parts, collapse = " +\n  ")
 }
 
@@ -53,10 +55,11 @@
 #' @noRd
 .fmt_theme <- function(theme, label_style = list()) {
   # theme_grey(base_size = 11) is what ggplot2 draws anyway, so it adds no code.
-  base <- character(0)
-  if (theme$base != "theme_grey" || theme$base_size != 11) {
-    size <- if (theme$base_size != 11) paste0("base_size = ", theme$base_size) else ""
-    base <- paste0(theme$base, "(", size, ")")
+  family    <- .or_empty(theme$base_family)
+  base_args <- c(if (theme$base_size != 11) paste0("base_size = ", theme$base_size),
+                 if (nzchar(family)) paste0("base_family = ", deparse1(family)))
+  base <- if (theme$base != "theme_grey" || length(base_args)) {
+    paste0(theme$base, "(", paste(base_args, collapse = ", "), ")")
   }
   # Label styles join the theme() call; they target their own elements
   # (plot.title, axis.title.x, ...) so nothing in theme$args is overwritten.
@@ -71,14 +74,71 @@
 .label_style_args <- function(label_style) {
   els <- .label_elements()
   out <- list()
-  for (l in intersect(names(label_style), names(els))) {
+  for (l in intersect(names(els), names(label_style))) {
     st <- label_style[[l]]
     out[els[[l]]$element] <- list(
       if (isTRUE(st$hidden)) quote(element_blank())
-      else .element_text_call(size = st$size, colour = st$colour, face = st$face, hjust = st$hjust)
+      else .element_text_call(size = st$size, colour = st$colour, face = st$face,
+                              hjust = st$hjust, angle = st$angle, family = st$family)
     )
   }
   out
+}
+
+#' @noRd
+.fmt_scales <- function(scales) {
+  # Palettes need the column type: brewer/viridis_d for categories,
+  # distiller/viridis_c for numbers. The scales module keeps $discrete
+  # in step with the mapped column.
+  out <- character(0)
+  for (a in intersect(c("colour", "fill"), names(scales))) {
+    pal <- scales[[a]]$palette
+    if (is.null(pal)) next
+    kind <- sub(":.*", "", pal)
+    name <- sub(".*:", "", pal)
+    disc <- !isFALSE(scales[[a]]$discrete)
+    out  <- c(out, if (kind == "brewer") {
+      sprintf('scale_%s_%s(palette = "%s")', a, if (disc) "brewer" else "distiller", name)
+    } else {
+      sprintf("scale_%s_viridis_%s(%s)", a, if (disc) "d" else "c",
+              if (name == "viridis") "" else sprintf('option = "%s"', name))
+    })
+  }
+  for (a in intersect(c("x", "y"), names(scales))) {
+    s    <- scales[[a]]
+    args <- .drop_empty(list(breaks = s$breaks, labels = s$labels, limits = s$limits))
+    log  <- isTRUE(s$log)
+    # A bare log axis has its own short form people know: scale_x_log10().
+    if (length(args)) {
+      out <- c(out, sprintf("scale_%s_continuous(%s)", a,
+                            .fmt_args(c(args, if (log) list(transform = "log10")))))
+    } else if (log) {
+      out <- c(out, sprintf("scale_%s_log10()", a))
+    }
+  }
+  out
+}
+
+#' @noRd
+.fmt_coord <- function(coord) {
+  switch(coord$type, flip = "coord_flip()", polar = "coord_polar()", character(0))
+}
+
+#' @noRd
+.fmt_facet <- function(facet) {
+  vars <- .facet_vars(facet)
+  if (length(vars) == 0) return(character(0))
+  free <- if (!is.null(facet$scales)) sprintf(', scales = "%s"', facet$scales) else ""
+  if (facet$type == "wrap") return(paste0("facet_wrap(~", .fmt_name(vars), free, ")"))
+  side <- function(v) if (is.null(v)) "." else .fmt_name(v)
+  paste0("facet_grid(", side(facet$rows), " ~ ", side(facet$cols), free, ")")
+}
+
+#' @noRd
+.facet_vars <- function(facet) {
+  # Columns the facet really uses; stale fields of the other type are ignored.
+  vars <- switch(facet$type, wrap = facet["var"], grid = facet[c("rows", "cols")], list())
+  unlist(.drop_empty(vars), use.names = FALSE)
 }
 
 # ============================================================================ #

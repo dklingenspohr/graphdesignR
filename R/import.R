@@ -22,28 +22,35 @@
   if (length(p$layers) == 0) {
     skipped <- c(skipped, "the plot has no layer; a point layer was added")
   } else {
-    l <- .import_layer(p$layers[[1]])
-    spec$layers[[1]] <- l$layer
-    skipped <- c(skipped, l$skipped)
-    if (length(p$layers) > 1) {
-      skipped <- c(skipped, sprintf("layers 2 to %d (only one layer is supported yet)",
-                                    length(p$layers)))
-    }
+    # unname: ggplot2 >= 4.0 names its layer list (geom_point, ...).
+    layers <- lapply(unname(p$layers), .import_layer)
+    spec$layers <- lapply(layers, `[[`, "layer")
+    skipped <- c(skipped, unlist(lapply(layers, `[[`, "skipped")))
   }
 
+  th <- .import_theme(p$theme)
+  spec$theme       <- th$theme
+  spec$label_style <- th$label_style
+  skipped <- c(skipped, th$skipped)
+
   labs <- p$labels[intersect(names(p$labels), names(spec$labs))]
-  spec$labs[names(labs)] <- lapply(labs, as.character)
+  for (l in names(labs)) {
+    # labs(x = "") is the common way to remove an axis title; the app does
+    # that by hiding the label, which also frees the space it took.
+    if (identical(labs[[l]], "")) {
+      if (l %in% c("x", "y")) spec$label_style[[l]]$hidden <- TRUE
+    } else {
+      spec$labs[[l]] <- as.character(labs[[l]])
+    }
+  }
   other_labs <- setdiff(names(p$labels), names(spec$labs))
   if (length(other_labs)) skipped <- c(skipped, paste("labels for", paste(other_labs, collapse = ", ")))
 
-  th <- .import_theme(p$theme)
-  spec$theme <- th$theme
-  skipped <- c(skipped, th$skipped)
-
-  if (!inherits(p$facet, "FacetNull"))            skipped <- c(skipped, "facets")
-  # Exact class: CoordFlip and CoordFixed inherit from CoordCartesian.
-  if (class(p$coordinates)[1] != "CoordCartesian") skipped <- c(skipped, "coordinate system")
-  if (length(p$scales$scales))                    skipped <- c(skipped, "scales")
+  for (part in list(.import_scales(p$scales$scales), .import_coord(p$coordinates),
+                    .import_facet(p$facet))) {
+    spec[names(part$spec)] <- part$spec
+    skipped <- c(skipped, part$skipped)
+  }
 
   if (length(skipped)) {
     # immediate.: graphdesignR() blocks while the app runs, so a deferred
@@ -81,17 +88,19 @@
 
 #' @noRd
 .import_layer <- function(layer) {
-  geom <- .geom_name(class(layer$geom)[1], class(layer$stat)[1])
+  geom <- .geom_name(layer)
   if (is.null(geom)) {
     return(list(layer = .new_layer("point"),
                 skipped = sprintf("%s layer (not supported yet, replaced by points)",
                                   class(layer$geom)[1])))
   }
   out  <- .new_layer(geom)
-  ctls <- .geom_catalog()[[geom]]$params
+  ctls <- .geom_info(geom)$params
   # geom_params and stat_params also hold ggplot2's own defaults (na.rm, ...),
-  # so only aes_params are known to be user-set and worth reporting.
-  given <- c(layer$aes_params, layer$geom_params, layer$stat_params)
+  # so only aes_params are known to be user-set and worth reporting. Jitter
+  # keeps its width and height in the position object.
+  given <- c(layer$aes_params, layer$geom_params, layer$stat_params,
+             if (geom == "jitter") list(width = layer$position$width, height = layer$position$height))
   for (p in intersect(names(ctls), names(given))) {
     value <- given[[p]]
     if (identical(ctls[[p]]$type, "select") && !(as.character(value) %in% ctls[[p]]$choices)) next
@@ -101,54 +110,195 @@
   m <- .import_mapping(layer$mapping)
   out$mapping <- m$mapping
   unknown <- setdiff(names(layer$aes_params), names(ctls))
+  # A position the geom does not use by default (dodge on a bar, ...) has no
+  # control yet; it must at least not vanish silently.
+  pos <- class(layer$position)[1]
+  default_pos <- .geom_table()$pos[.geom_table()$name == geom]
   list(layer = out,
-       skipped = c(m$skipped, if (length(unknown)) paste0(unknown, " = ", vapply(
-         layer$aes_params[unknown], deparse1, character(1)))))
+       skipped = c(m$skipped,
+                   if (length(unknown)) paste0(unknown, " = ", vapply(layer$aes_params[unknown], deparse1, character(1))),
+                   if (pos != default_pos) sprintf("%s position of the %s layer", tolower(sub("^Position", "", pos)), geom),
+                   if (!inherits(layer$data, "waiver")) sprintf("own data of the %s layer", geom)))
 }
 
 #' @noRd
-.geom_name <- function(geom_class, stat_class) {
-  # GeomBar serves both geom_bar() and geom_histogram(); the stat decides.
-  if (geom_class == "GeomBar") {
-    return(switch(stat_class, StatBin = "histogram", StatCount = "bar", NULL))
-  }
-  known <- c(GeomPoint = "point", GeomLine = "line", GeomCol = "col", GeomBoxplot = "boxplot",
-             GeomViolin = "violin", GeomDensity = "density", GeomArea = "area",
-             GeomSmooth = "smooth", GeomTile = "tile", GeomText = "text")
-  if (geom_class %in% names(known)) known[[geom_class]] else NULL
+.geom_name <- function(layer) {
+  # Geom and stat class together name the function (GeomBar + StatBin is
+  # geom_histogram); the position tells geom_jitter from geom_point.
+  t   <- .geom_table()
+  # geom_bar(stat = "identity") is the old spelling of geom_col().
+  if (class(layer$geom)[1] == "GeomBar" && class(layer$stat)[1] == "StatIdentity") return("col")
+  hit <- t[t$geom == class(layer$geom)[1] & t$stat == class(layer$stat)[1], ]
+  if (nrow(hit) == 0) return(NULL)
+  exact <- hit$name[hit$pos == class(layer$position)[1]]
+  if (length(exact)) exact[1] else hit$name[1]
 }
 
 #' @noRd
 .import_theme <- function(theme) {
   default <- .new_spec()$theme
-  if (length(theme) == 0) return(list(theme = default, skipped = character(0)))
+  if (length(theme) == 0) return(list(theme = default, label_style = list(), skipped = character(0)))
 
   # A complete theme carries no record of which function built it, so the
   # closest base theme (fewest differing elements) is taken as its origin.
-  size  <- if (!is.null(theme$text$size)) theme$text$size else 11
-  bases <- c("theme_grey", "theme_minimal", "theme_classic", "theme_bw",
-             "theme_light", "theme_dark", "theme_linedraw", "theme_void")
-  diffs <- lapply(bases, function(b) {
-    ref <- get(b, envir = asNamespace("ggplot2"))(base_size = size)
-    Filter(function(n) !isTRUE(all.equal(theme[[n]], ref[[n]])), names(theme))
+  size   <- .or_default(theme$text$size, 11)
+  family <- .or_default(theme$text$family, "")
+  bases  <- c("theme_grey", "theme_minimal", "theme_classic", "theme_bw",
+              "theme_light", "theme_dark", "theme_linedraw", "theme_void")
+  refs   <- lapply(bases, function(b) get(b, envir = asNamespace("ggplot2"))(base_size = size, base_family = family))
+  diffs  <- lapply(refs, function(ref) {
+    # identical(), not all.equal(): ggplot2 >= 4.0 elements are S7 objects,
+    # which all.equal() reports as equal whatever their properties hold.
+    Filter(function(n) !identical(theme[[n]], ref[[n]]), names(theme))
   })
   best <- which.min(lengths(diffs))
   # Incomplete themes (only + theme(...)) are modifications of theme_grey.
   if (!isTRUE(attr(theme, "complete"))) best <- 1L
-  out <- list(base = bases[best], base_size = size, args = list())
+  out <- list(base = bases[best], base_size = size, base_family = family, args = list())
+  ref <- refs[[best]]
 
+  els     <- .label_elements()
+  by_el   <- structure(names(els), names = vapply(els, `[[`, character(1), "element"))
+  style   <- list()
   skipped <- character(0)
-  for (n in diffs[[best]]) {
+  todo    <- diffs[[best]]
+  # Both grid kinds blank is what "None" writes: one blank parent element.
+  if (all(c("panel.grid.major", "panel.grid.minor") %in% todo) &&
+      .is_blank(theme$panel.grid.major) && .is_blank(theme$panel.grid.minor)) {
+    out$args$panel.grid <- quote(element_blank())
+    todo <- setdiff(todo, c("panel.grid.major", "panel.grid.minor"))
+  }
+  for (n in todo) {
     el <- theme[[n]]
     if (n == "legend.position" && is.character(el)) {
       out$args$legend.position <- if (el == "right") NULL else el
-    } else if (n == "panel.grid" && inherits(el, c("element_blank", "ggplot2::element_blank"))) {
-      out$args$panel.grid <- quote(element_blank())
+    } else if (n == "legend.direction" && is.character(el)) {
+      out$args$legend.direction <- el
+    } else if (n %in% c("panel.grid", "panel.grid.minor", "panel.background", "plot.background") &&
+               .is_blank(el)) {
+      out$args[[n]] <- quote(element_blank())
+    } else if (n %in% names(by_el)) {
+      st <- .import_text_style(el, ref[[n]], n)
+      style[[by_el[[n]]]] <- st$style
+      skipped <- c(skipped, st$skipped)
     } else {
       skipped <- c(skipped, paste0("theme(", n, ")"))
     }
   }
-  list(theme = out, skipped = skipped)
+  list(theme = out, label_style = style, skipped = skipped)
+}
+
+#' @noRd
+.import_text_style <- function(el, ref, name) {
+  # Elements arrive merged with the base theme's element, so only fields
+  # that differ from that base were set by the user.
+  if (.is_blank(el)) return(list(style = list(hidden = TRUE), skipped = character(0)))
+  if (.is_blank(ref)) ref <- list()
+  field <- function(x, f) tryCatch(x[[f]], error = function(e) NULL)
+  set   <- function(f) {
+    v <- field(el, f)
+    !is.null(v) && !isTRUE(all.equal(v, field(ref, f)))
+  }
+  style <- list()
+  for (f in c("size", "colour", "face", "hjust", "angle", "family")) {
+    if (!set(f)) next
+    v <- field(el, f)
+    # rel() sizes and colour names are made concrete: the app edits points
+    # and hex codes only.
+    if (f == "size" && inherits(v, "rel")) next
+    if (f == "colour") v <- .hex_colour(v)
+    style[[f]] <- v
+  }
+  other <- Filter(set, c("vjust", "lineheight", "margin"))
+  if (inherits(field(el, "size"), "rel") && set("size")) other <- c(other, "size")
+  list(style = style,
+       skipped = if (length(other)) sprintf("theme(%s: %s)", name, paste(other, collapse = ", ")))
+}
+
+#' @noRd
+.import_scales <- function(scales) {
+  # The call a scale was made with names its palette; the object itself only
+  # holds a palette function. Position scales are read from their fields.
+  out     <- list()
+  skipped <- character(0)
+  viridis <- c(A = "magma", B = "inferno", C = "plasma", D = "viridis", E = "cividis")
+  for (s in scales) {
+    a    <- s$aesthetics[1]
+    call <- s$call
+    # deparse + strip: ggplot2::scale_x_log10() has a `::` call as its head.
+    fn   <- if (is.call(call)) sub("^.*::", "", deparse1(call[[1]])) else ""
+    args <- if (is.call(call)) as.list(call)[-1] else list()
+    used <- character(0)
+    if (a %in% c("colour", "fill") && grepl("_(brewer|distiller|viridis_[dc])$", fn)) {
+      # brewer and viridis_d are the discrete forms, distiller and viridis_c
+      # the continuous ones. A palette given as a variable cannot be read.
+      kind <- if (grepl("viridis", fn)) "viridis" else "brewer"
+      arg  <- if (kind == "brewer") "palette" else "option"
+      name <- .or_default(args[[arg]], if (kind == "brewer") "Blues" else "D")
+      if (is.character(name) && name %in% names(viridis)) name <- viridis[[name]]
+      if (is.character(name) && name %in% .palettes()[[kind]]) {
+        out[[a]] <- list(palette = paste0(kind, ":", name), discrete = grepl("(brewer|_d)$", fn))
+        used <- arg
+      }
+    } else if (a %in% c("x", "y") && inherits(s, "ScaleContinuousPosition")) {
+      tr   <- s$get_transformation()$name
+      sc   <- list(limits = if (is.numeric(s$limits)) as.numeric(s$limits),
+                   log    = if (tr == "log-10") TRUE,
+                   breaks = if (is.numeric(s$breaks)) as.numeric(s$breaks),
+                   labels = if (is.character(s$labels)) s$labels)
+      sc   <- Filter(Negate(is.null), sc)
+      if (length(sc) || tr == "log-10") out[[a]] <- sc
+      used <- c("breaks", "labels", "limits", if (tr %in% c("identity", "log-10")) c("transform", "trans"))
+      if (!tr %in% c("identity", "log-10")) skipped <- c(skipped, sprintf("%s transformation %s", a, tr))
+    }
+    if (!length(used)) {
+      skipped <- c(skipped, if (nzchar(fn)) paste0(fn, "()") else paste(a, "scale"))
+    } else if (length(setdiff(names(args), used))) {
+      skipped <- c(skipped, sprintf("%s(%s)", fn, paste(setdiff(names(args), used), collapse = ", ")))
+    }
+  }
+  list(spec = list(scales = out), skipped = skipped)
+}
+
+#' @noRd
+.import_coord <- function(coord) {
+  # Exact class: CoordFlip and CoordFixed inherit from CoordCartesian.
+  type <- switch(class(coord)[1], CoordCartesian = "cartesian", CoordFlip = "flip",
+                 CoordPolar = "polar", NULL)
+  skipped <- if (is.null(type)) "coordinate system"
+             else if (length(.drop_empty(coord$limits))) "coordinate limits (zoom)"
+  list(spec = list(coord = list(type = .or_default(type, "cartesian"))), skipped = skipped)
+}
+
+#' @noRd
+.import_facet <- function(facet) {
+  if (inherits(facet, "FacetNull")) return(list(spec = list(), skipped = character(0)))
+  # Each side holds quosures; the app takes one plain column per side, like
+  # the mapping import (unclass: position 2 of the formula is the expression).
+  plain <- function(q) length(q) == 0 || (length(q) == 1 && is.name(unclass(q[[1]])[[2]]))
+  one   <- function(q) if (length(q) == 1) names(q)
+  p     <- facet$params
+  free  <- p$free
+  scales <- if (isTRUE(free$x) && isTRUE(free$y)) "free" else if (isTRUE(free$x)) "free_x"
+            else if (isTRUE(free$y)) "free_y"
+  out <- if (inherits(facet, "FacetWrap") && length(p$facets) == 1 && plain(p$facets)) {
+    list(type = "wrap", var = one(p$facets), scales = scales)
+  } else if (inherits(facet, "FacetGrid") && plain(p$rows) && plain(p$cols)) {
+    list(type = "grid", rows = one(p$rows), cols = one(p$cols), scales = scales)
+  }
+  if (is.null(out)) return(list(spec = list(), skipped = "facets by several columns or expressions"))
+  list(spec = list(facet = Filter(Negate(is.null), out)), skipped = character(0))
+}
+
+#' @noRd
+.is_blank <- function(el) {
+  inherits(el, c("element_blank", "ggplot2::element_blank"))
+}
+
+#' @noRd
+.hex_colour <- function(x) {
+  rgb <- grDevices::col2rgb(x)
+  grDevices::rgb(rgb[1], rgb[2], rgb[3], maxColorValue = 255)
 }
 
 # ============================================================================ #

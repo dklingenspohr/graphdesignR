@@ -4,7 +4,7 @@
 
 ## Produkt
 - Problem: ggplot2-Code ändern → neu ausführen → anschauen ist langsam. App ersetzt Schleife durch Schaltflächen + Live-Vorschau.
-- Zielgruppe: Einsteiger **und** Fortgeschrittene → später Simple/Expert-Toggle (Stage 08).
+- Zielgruppe: Einsteiger **und** Fortgeschrittene → später Simple/Expert-Toggle (Stage 06).
 - UI-Sprache: Englisch.
 - Paketname: `graphdesignR`. Lizenz: MIT. `Depends: R (>= 4.1)` (native Pipe `|>` und `\(x)` erlaubt).
 
@@ -27,12 +27,12 @@
 - Design-Bereiche: Aesthetics & Facets, Themes & `theme()`, Scales & Farben, Labels & Koordinaten. Nicht alles gleichzeitig sichtbar – Anordnung darf ausprobiert werden.
 - Undo/Redo + Snapshots von Varianten vergleichen.
 
-## MVP (v0.1.0) – schlank
-- 1 Layer, kuratierte Geoms, Aes, Labels, Theme-Basics, Code-Output, Copy, Import, Addin.
-- Danach v0.2: Scales/Facets/Coords, Multi-Layer, generische Geoms, Undo/Snapshots.
+## Release (v0.1.0) – erst fertig designen
+- Geändert 2026-12-10 (User): kein schlanker MVP-Release. Erst Ausbau (Scales/Facets/Coords, Multi-Layer, generische Geoms, Undo/Snapshots), dann Addin/Doku, dann erster CRAN-Release v0.1.0 mit vollem Umfang.
+- Grundstock (Stages 01–05): 1 Layer, kuratierte Geoms, Aes, Labels, Theme-Basics, Code-Output, Copy, Import.
 
 ## UI / Verhalten
-- Layout: Accordion/Tabs links (Layers, Aes, Scales, Theme, Labels), Plot rechts, Code darunter.
+- Layout: Icon-Tabs links (Layers, Aes, Scales, Theme, Labels), Sidebar 25 % (min. 300 px), Plot rechts, Code darunter.
 - Rendering: live, debounce ~300 ms.
 - Plot-Vorschau: Breite/Höhe einstellbar (damit Schriftgrößen realistisch).
 - Code-Generierung: **Spec → Code-String → eval**. Angezeigter Code ist exakt, was gerendert wird.

@@ -14,7 +14,7 @@ Do NOT load: UI-Module außer `R/graphdesignR.R`.
 3. Nicht übersetzbares (Ausdrücke in aes, weitere Layer, unbekannte Geoms) → `warning()` mit Liste, nicht stillschweigend verwerfen.
 4. `graphdesignR()` ggplot-Zweig aktivieren.
 5. Tests: Roundtrip `spec → code → eval → spec_from_ggplot` ≈ Ausgangs-Spec für alle Katalog-Geoms.
-6. Grenzen: Multi-Layer-Import erst Stage 09.
+6. Grenzen: Multi-Layer-Import erst Stage 07.
 
 ## Outputs
 - `R/import.R`, `tests/testthat/test-import.R`

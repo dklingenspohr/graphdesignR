@@ -12,7 +12,7 @@
 .build_app_ui <- function(datasets, picker, spec = .init_spec(names(datasets)[1], datasets[[1]])) {
   # Every control starts from the spec, so an imported plot shows its own
   # settings instead of the defaults.
-  data <- datasets[[spec$data_name]]
+  secs <- .section_contents(spec, datasets[[spec$data_name]])
   bslib::page_sidebar(
     title   = "graphdesignR",
     # 25% of the window; the css raises it to the 300px the five tabs need
@@ -30,11 +30,12 @@
       ),
       bslib::navset_underline(
         id = "sections",
-        .section("Layers",     "layer-group",    .mod_layer_ui("layer", spec$layers[[1]]$geom)),
-        .section("Aesthetics", "palette",        .mod_aes_ui("aes", data, spec$mapping, spec$layers[[1]]$geom)),
-        .section("Scales",     "ruler-combined", shiny::helpText("Coming in a later version.")),
-        .section("Theme",      "sliders",        .mod_theme_ui("theme", spec$theme)),
-        .section("Labels",     "font",           .mod_labels_ui("labels", spec$labs))
+        .section("Layers",     "layer-group",    .mod_layer_ui("layer"),
+                 shiny::div(id = "gd-sec-Legend", secs$Legend)),
+        .section("Aesthetics", "palette",        secs$Aesthetics),
+        .section("Scales",     "ruler-combined", secs$Scales),
+        .section("Theme",      "sliders",        secs$Theme),
+        .section("Labels",     "font",           secs$Labels)
       )
     ),
     # HTML() is required: tags$style() escapes ">" to "&gt;", which silently
@@ -47,14 +48,29 @@
 }
 
 #' @noRd
+.section_contents <- function(spec, data) {
+  # Built from a spec at start and again after undo or loading a variant;
+  # the layer stack rebuilds itself and is not listed here.
+  list(
+    Aesthetics = shiny::tagList(.mod_aes_ui("aes", data, spec$mapping, spec$layers[[1]]$geom),
+                                .mod_facet_ui("facet", data, spec$facet)),
+    Scales     = .mod_scales_ui("scales", spec$scales, spec$coord),
+    Theme      = .mod_theme_ui("theme", spec$theme),
+    Labels     = .mod_labels_ui("labels", spec$labs, spec$label_style),
+    Legend     = .mod_legend_ui("legend", spec)
+  )
+}
+
+#' @noRd
 .section <- function(title, icon, ...) {
   # value keeps the plain title so the tab id stays "Layers" although the
-  # visible title is an icon plus a tooltip-wrapped tag.
+  # visible title is an icon plus a tooltip-wrapped tag. The gd-sec div is
+  # the slot a restored spec's controls are inserted into.
   bslib::nav_panel(
     shiny::span(class = "gd-tab", shiny::icon(icon),
                 .with_tip(title, paste0("section.", title), placement = "bottom")),
     shiny::div(class = "gd-tab-head", title),
-    ...,
+    shiny::div(id = paste0("gd-sec-", title), ...),
     value = title
   )
 }
@@ -67,6 +83,17 @@
   bslib::card(
     full_screen = TRUE,
     class       = "border-0 shadow-none bg-transparent",
+    bslib::card_header(
+      class = "d-flex align-items-center gap-1 border-0 bg-transparent",
+      .icon_button("undo", shiny::icon("rotate-left"), "history.undo"),
+      .icon_button("redo", shiny::icon("rotate-right"), "history.redo"),
+      shiny::div(class = "flex-grow-1"),
+      .with_tip(shiny::actionButton("save_variant", shiny::tagList(shiny::icon("bookmark"), "Save variant"),
+                                    class = "btn-sm btn-outline-secondary"), "variant.save"),
+      .with_tip(shiny::actionButton("compare", shiny::tagList(shiny::icon("table-cells-large"), "Compare",
+                                                              shiny::textOutput("variant_count", inline = TRUE)),
+                                    class = "btn-sm btn-outline-secondary"), "variant.compare")
+    ),
     # The body fills the card, the plot must not: bslib stretches fill items to
     # the card size, which scales the fixed-size png and blurs it.
     # margin: auto centres in both directions and, unlike justify-content,
@@ -139,6 +166,12 @@
   .gd-tab i { font-size: 1.05rem; }
   .gd-tab-head { font-size: 1.15rem; font-weight: 600; }
   .gd-tab-sub { font-size: 0.8rem; color: var(--bs-secondary-color); margin-bottom: 0.5rem; }
+  /* small caps headings that split a tab into groups (Colours, x axis, ...) */
+  .gd-group { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+              color: var(--bs-secondary-color); margin: 1rem 0 0.4rem;
+              padding-bottom: 0.2rem; border-bottom: 1px solid var(--bs-border-color); }
+  .gd-swatch { display: inline-flex; vertical-align: middle; margin-right: 0.45rem; }
+  .gd-swatch i { display: inline-block; width: 0.7rem; height: 0.85rem; }
 
   .gd-code-bar-head { min-height: var(--gd-footer-h); }
 
@@ -163,6 +196,7 @@
                  row-gap: 0.5rem; margin-top: 0.4rem; }
   .gd-lab-grid > .gd-lab-key { font-size: 0.85rem; color: var(--bs-secondary-color); }
   .gd-lab-grid > div { display: flex; align-items: center; gap: 0.25rem; }
+  .gd-lab-grid .form-group { margin-bottom: 0; width: 100%; }
   .gd-lab:has(.collapse.show) .gd-lab-preview,
   .gd-lab:has(.collapsing) .gd-lab-preview { display: none; }
   .gd-min0 { min-width: 0; }
@@ -172,6 +206,9 @@
   }
   .gd-icon-btn:hover { color: var(--bs-body-color); background: var(--bs-tertiary-bg); }
   .gd-icon-btn.active { color: var(--bs-primary); background: var(--bs-primary-bg-subtle); }
+  .gd-icon-btn.disabled { opacity: 0.35; pointer-events: none; }
+  .gd-variant { border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius);
+                padding: 0.5rem; }
   .gd-chevron i { transition: transform 0.2s; }
   .gd-chevron[aria-expanded='true'] i { transform: rotate(180deg); }
   .gd-eye-off { display: none; }

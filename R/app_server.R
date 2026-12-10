@@ -40,11 +40,30 @@
       )
     }
 
+    # Undo and loading a variant set the whole spec from outside the modules;
+    # restore() rebuilds their controls and resync tells the modules that
+    # keep their own UI state (layer cards, label buttons) to redraw.
+    resync  <- shiny::reactiveVal(0L)
+    restore <- function(s) {
+      spec(s)
+      if (picker) shiny::updateSelectInput(session, "dataset", selected = s$data_name)
+      secs <- .section_contents(s, datasets[[s$data_name]])
+      for (n in names(secs)) {
+        slot <- paste0("#gd-sec-", n)
+        shiny::removeUI(paste(slot, "> *"), multiple = TRUE, immediate = TRUE)
+        shiny::insertUI(slot, "afterBegin", secs[[n]], immediate = TRUE)
+      }
+      resync(shiny::isolate(resync()) + 1L)
+    }
+
     if (picker) .setup_dataset_handler(input, spec, datasets)
-    .mod_layer_server("layer", spec)
+    .mod_layer_server("layer", spec, datasets, resync)
     .mod_aes_server("aes", spec, datasets)
+    .mod_facet_server("facet", spec, datasets)
+    .mod_scales_server("scales", spec, datasets)
     .mod_theme_server("theme", spec)
-    .mod_labels_server("labels", spec)
+    .mod_labels_server("labels", spec, resync)
+    .mod_legend_server("legend", spec, resync)
 
     # Plot and code read the same debounced spec, so the preview never shows
     # a state the code panel does not, even mid-typing.
@@ -60,7 +79,112 @@
       width  = function() .clamp_px(input$plot_w, 700),
       height = function() .clamp_px(input$plot_h, 450)
     )
+
+    .setup_history(input, session, spec_d, restore, start)
+    .setup_variants(input, output, spec, restore, datasets)
   }
+}
+
+# ============================================================================ #
+# History And Variants                                                         #
+# ---------------------------------------------------------------------------- #
+# undo/redo over settled specs; up to four saved variants side by side        #
+# ============================================================================ #
+
+#' @noRd
+.setup_history <- function(input, session, spec_d, restore, start) {
+  # One step per settled (debounced) spec, so dragging a slider is one undo
+  # step, not fifty. A restored spec equals its stack entry and is skipped.
+  # ponytail: 50 steps kept in memory; raise if people undo further.
+  h <- shiny::reactiveValues(stack = list(start), pos = 1L)
+  shiny::observeEvent(spec_d(), {
+    s <- spec_d()
+    if (identical(s, h$stack[[h$pos]])) return()
+    stack   <- c(h$stack[seq_len(h$pos)], list(s))
+    h$stack <- stack[max(1L, length(stack) - 49L):length(stack)]
+    h$pos   <- length(h$stack)
+  })
+  step <- function(by) {
+    pos <- h$pos + by
+    if (pos < 1L || pos > length(h$stack)) return()
+    h$pos <- pos
+    restore(h$stack[[pos]])
+  }
+  shiny::observeEvent(input$undo, step(-1L))
+  shiny::observeEvent(input$redo, step(1L))
+  shiny::observe({
+    session$sendCustomMessage("gd-ui", list(classes = list(
+      list(id = "undo", cls = "disabled", on = h$pos <= 1L),
+      list(id = "redo", cls = "disabled", on = h$pos >= length(h$stack))
+    )))
+  })
+}
+
+#' @noRd
+.setup_variants <- function(input, output, spec, restore, datasets) {
+  # ponytail: four variants, named by number and kept for the session only;
+  # names and saving to disk come when someone needs them (later.md).
+  variants <- shiny::reactiveVal(list())
+  made     <- shiny::reactiveVal(0L)
+
+  shiny::observeEvent(input$save_variant, {
+    made(made() + 1L)
+    v <- c(variants(), list(list(name = paste("Variant", made()), spec = spec())))
+    if (length(v) > 4) v <- v[-1]
+    variants(v)
+    shiny::showNotification(sprintf("Saved %s (%d of 4).", v[[length(v)]]$name, length(v)), duration = 3)
+  })
+  output$variant_count <- shiny::renderText(if (length(variants())) sprintf("(%d)", length(variants())))
+
+  # Popup over the app: the variants side by side, each with load and delete.
+  shiny::observeEvent(input$compare, {
+    if (length(variants()) == 0) {
+      shiny::showNotification("Save a variant first: it keeps the current design for comparing.",
+                              type = "message", duration = 4)
+      return()
+    }
+    shiny::showModal(shiny::modalDialog(title = "Compare variants", size = "xl", easyClose = TRUE,
+                                        shiny::uiOutput("variant_grid"),
+                                        footer = shiny::modalButton("Close")))
+  })
+  output$variant_grid <- shiny::renderUI({
+    v <- variants()
+    shiny::div(class = "row g-3", lapply(seq_along(v), function(k) {
+      # Name centred above, the one action centred below the picture; delete
+      # sits in the corner, out of the way of "continue".
+      shiny::div(class = "col-md-6", shiny::div(
+        class = "gd-variant position-relative",
+        shiny::div(class = "text-center fw-semibold mb-1", v[[k]]$name),
+        shiny::div(class = "position-absolute top-0 end-0 m-1",
+                   .icon_button(paste0("variant_del", k), shiny::icon("trash"), "variant.delete")),
+        shiny::plotOutput(paste0("variant_plot", k), height = "300px"),
+        shiny::div(class = "text-center mt-2",
+                   shiny::actionButton(paste0("variant_load", k), "Continue with this",
+                                       class = "btn-sm btn-primary"))
+      ))
+    }))
+  })
+  for (k in 1:4) local({
+    k <- k
+    output[[paste0("variant_plot", k)]] <- shiny::renderPlot({
+      v <- variants()
+      shiny::req(k <= length(v))
+      s <- v[[k]]$spec
+      .render_or_explain(s, .spec_to_code(s), datasets[[s$data_name]])
+    })
+    shiny::observeEvent(input[[paste0("variant_load", k)]], {
+      v <- variants()
+      if (k > length(v)) return()
+      restore(v[[k]]$spec)
+      shiny::removeModal()
+    })
+    shiny::observeEvent(input[[paste0("variant_del", k)]], {
+      v <- variants()
+      if (k > length(v)) return()
+      variants(v[-k])
+      if (length(v) == 1) shiny::removeModal()
+    })
+  })
 }
 
 #' @noRd
@@ -77,9 +201,12 @@
   # The aesthetics module follows data_name and refreshes its own inputs.
   shiny::observeEvent(input$dataset, ignoreInit = TRUE, {
     s <- spec()
+    # Undo can switch the data back; the picker then only follows the spec.
+    if (identical(input$dataset, s$data_name)) return()
     s$data_name <- input$dataset
     s$mapping   <- .default_mapping(datasets[[input$dataset]])
     s$layers    <- lapply(s$layers, function(l) { l$mapping <- list(); l })
+    s$facet     <- .new_spec()$facet
     spec(s)
   })
 }

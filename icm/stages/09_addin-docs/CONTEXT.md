@@ -1,4 +1,4 @@
-# 06_addin-docs - Addin, Doku, README
+# 09_addin-docs - Addin, Doku, README
 
 One job: RStudio-Addin registrieren und Paket vollständig dokumentieren.
 
@@ -9,7 +9,7 @@ One job: RStudio-Addin registrieren und Paket vollständig dokumentieren.
 Do NOT load: Modul-Interna.
 
 ## Process
-1. Stop, falls `05_ggplot-import/output/check.md` nicht `pass`.
+1. Stop, falls `08_undo-snapshots/output/check.md` nicht `pass`.
 2. `R/addin.R` + `inst/rstudio/addins.dcf`: Addin "Design ggplot" startet `graphdesignR()`; ist Text markiert und ergibt ein data.frame/ggplot → damit starten (`rstudioapi` nur via `requireNamespace`).
 3. roxygen für alle Exporte: `@param`, `@return`, `@examples` (`if (interactive())`). Interne Funktionen `@noRd`.
 4. README: Zweck, Installation, 3 Aufrufe (`graphdesignR()`, `graphdesignR(mtcars)`, `graphdesignR(p)`), Addin-Hinweis.
