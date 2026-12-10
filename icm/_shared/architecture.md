@@ -29,6 +29,8 @@ spec <- list(
 
 Regeln:
 - `NULL` oder Default-Wert ⇒ erscheint nicht im Code.
+- Unberührtes Control speichert `NULL`, nie den Default-Wert: ggplot2 ≥ 4.0 leitet die meisten Aes-Defaults aus dem Theme ab (`from_theme()`), Codegen erkennt nur konstante Defaults.
+- `theme()`-Elemente als Sprachobjekt speichern: `args = list(axis.text.x = quote(element_text(angle = 45)))`.
 - Vorschau-Breite/-Höhe gehören **nicht** in `spec` (kein Teil des Codes).
 - Neue Felder: immer mit Default in `.new_spec()`, sonst bricht Codegen.
 

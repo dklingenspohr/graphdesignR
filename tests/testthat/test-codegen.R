@@ -1,0 +1,89 @@
+# graphdesignR tests - spec to code
+# Dennis Klingenspohr, 2026
+
+# ============================================================================ #
+# Minimal Spec                                                                 #
+# ---------------------------------------------------------------------------- #
+# the default spec must produce the shortest possible code                     #
+# ============================================================================ #
+
+test_that("default spec yields bare ggplot plus geom", {
+  expect_identical(.spec_to_code(.new_spec()), "ggplot(mtcars) +\n  geom_point()")
+})
+
+test_that("global mapping becomes aes() with bare symbols", {
+  spec <- .new_spec()
+  spec$mapping <- list(x = "wt", y = "mpg", colour = NULL)
+  expect_identical(.spec_to_code(spec),
+                   "ggplot(mtcars, aes(x = wt, y = mpg)) +\n  geom_point()")
+})
+
+# ============================================================================ #
+# Field Types                                                                  #
+# ---------------------------------------------------------------------------- #
+# each spec field once, including default suppression                          #
+# ============================================================================ #
+
+test_that("layer params drop NULL and constant defaults", {
+  spec <- .new_spec()
+  spec$layers[[1]]$params <- list(size = 3, alpha = NA, na.rm = FALSE, colour = NULL)
+  expect_match(.spec_to_code(spec), "geom_point(size = 3)", fixed = TRUE)
+})
+
+test_that("layer mapping comes before params", {
+  spec <- .new_spec()
+  spec$layers[[1]] <- list(geom = "histogram", mapping = list(x = "mpg"),
+                           params = list(bins = 20))
+  expect_match(.spec_to_code(spec), "geom_histogram(aes(x = mpg), bins = 20)", fixed = TRUE)
+})
+
+test_that("labs skip NULL and empty strings", {
+  spec <- .new_spec()
+  spec$labs$title <- "Fuel use"
+  spec$labs$x     <- ""
+  expect_match(.spec_to_code(spec), 'labs(title = "Fuel use")', fixed = TRUE)
+  expect_no_match(.spec_to_code(spec), "x =", fixed = TRUE)
+})
+
+test_that("theme base, size and args appear only when non-default", {
+  spec <- .new_spec()
+  expect_no_match(.spec_to_code(spec), "theme")
+  spec$theme <- list(base = "theme_grey", base_size = 14,
+                     args = list(legend.position = "bottom",
+                                 axis.text.x = quote(element_text(angle = 45))))
+  code <- .spec_to_code(spec)
+  expect_match(code, "theme_grey(base_size = 14)", fixed = TRUE)
+  expect_match(code, 'theme(legend.position = "bottom", axis.text.x = element_text(angle = 45))',
+               fixed = TRUE)
+  spec$theme$base_size <- 11
+  spec$theme$base      <- "theme_minimal"
+  expect_match(.spec_to_code(spec), "theme_minimal()", fixed = TRUE)
+})
+
+# ============================================================================ #
+# Parse & Eval                                                                 #
+# ---------------------------------------------------------------------------- #
+# generated code must always run, also with awkward column names               #
+# ============================================================================ #
+
+test_that("full spec parses and evaluates to a ggplot", {
+  spec <- .new_spec()
+  spec$mapping <- list(x = "wt", y = "mpg", colour = "cyl")
+  spec$layers[[1]]$params <- list(size = 2)
+  spec$labs$title <- "A \"quoted\" title"
+  spec$theme$base <- "theme_bw"
+  code <- .spec_to_code(spec)
+  expect_no_error(parse(text = code))
+  expect_s3_class(.eval_code(code, mtcars, "mtcars"), "ggplot")
+})
+
+test_that("non-syntactic column and data names get backticks", {
+  df <- data.frame(`miles per gallon` = 1:3, `if` = 3:1, check.names = FALSE)
+  spec <- .new_spec("my data")
+  spec$mapping <- list(x = "miles per gallon", y = "if")
+  code <- .spec_to_code(spec)
+  expect_match(code, "ggplot(`my data`, aes(x = `miles per gallon`, y = `if`))", fixed = TRUE)
+  p <- .eval_code(code, df, "my data")
+  expect_s3_class(p, "ggplot")
+  expect_no_error(ggplot2::ggplot_build(p))
+})
