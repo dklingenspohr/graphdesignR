@@ -10,7 +10,13 @@
 - Suggests-Pakete nur hinter `requireNamespace("pkg", quietly = TRUE)` nutzen.
 - Tests, die Browser/viel Zeit brauchen: `skip_on_cran()`.
 - Kein `options()`/`par()` ändern ohne `on.exit()`-Restore.
-- `.Rbuildignore` hält `icm/`, `AGENTS.md`, `CLAUDE.md` raus.
+- `.Rbuildignore` hält `icm/`, `AGENTS.md`, `CLAUDE.md`, `User Test/` raus.
+- Code nur ASCII: Sonderzeichen in Strings als `\uXXXX`-Escape (Editor-Tools wandeln Escapes gern in echte Zeichen um → nach Schreiben `tools::showNonASCIIfile()` prüfen).
+
+## Shiny/CSS
+- CSS immer `shiny::tags$style(shiny::HTML(css))` – ohne `HTML()` wird `>` zu `&gt;` und Kind-Selektoren greifen still nicht.
+- `plotOutput(..., fill = FALSE)` in bslib-Karten, sonst wird das PNG gestreckt und unscharf.
+- UI-Änderungen per Screenshot prüfen: App im Hintergrund auf festem Port starten, `chromote` mit `CHROMOTE_CHROME` = Edge-Pfad; Prozess mit `taskkill /T /F` beenden (sonst läuft R-Kindprozess weiter).
 
 ## Code
 - **Stil, Kommentare, Banner, Namen: `code-style.md` (handcodeR-Schema) – verbindlich.**

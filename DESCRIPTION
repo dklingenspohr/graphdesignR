@@ -19,5 +19,6 @@ Suggests:
 Config/testthat/edition: 3
 Imports: 
     bslib,
+    datasets,
     ggplot2,
     shiny

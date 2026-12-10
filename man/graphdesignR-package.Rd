@@ -2,7 +2,6 @@
 % Please edit documentation in R/graphdesignR-package.R
 \docType{package}
 \name{graphdesignR-package}
-\alias{graphdesignR}
 \alias{graphdesignR-package}
 \title{graphdesignR: Interactive Design of 'ggplot2' Graphics}
 \description{
