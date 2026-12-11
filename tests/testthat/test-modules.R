@@ -137,6 +137,16 @@ test_that("extra aesthetic selects show only for geoms that need them", {
   })
 })
 
+test_that("required aesthetics are marked, alternatives filled by either", {
+  need <- .aes_need(.geom_info("errorbar")$aes, "x")
+  expect_false(need$x$missing)
+  expect_true(need$ymin$missing && need$xmin$missing)
+  expect_match(need$ymin$text, "or xmin", fixed = TRUE)
+  expect_false(.aes_need(.geom_info("errorbar")$aes, c("x", "xmin"))$ymin$missing)
+  expect_identical(.aes_need(.geom_info("qq_line")$aes, character(0))$sample$text, "required")
+  expect_identical(.aes_need(c("x|y", "x"), character(0))$x$text, "required")
+})
+
 test_that("aes module maps and unmaps columns", {
   spec <- shiny::reactiveVal(.new_spec())
   shiny::testServer(.mod_aes_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
@@ -403,4 +413,12 @@ test_that("legend titles, legend text style and direction reach the code", {
   expect_identical(back$labs$colour, "Cyl")
   expect_identical(back$theme$args$legend.direction, "horizontal")
   expect_identical(back$label_style$legend, list(face = "italic"))
+})
+
+test_that("stat-computed fill (bin_2d) counts as a legend", {
+  s <- .new_spec()
+  s$layers[[1]]$geom <- "bin_2d"
+  expect_true("fill" %in% .legend_aes_used(s))
+  s$layers[[1]]$geom <- "point"
+  expect_length(.legend_aes_used(s), 0)
 })

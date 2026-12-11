@@ -92,8 +92,8 @@
             "errorbarh", "bin2d", "density2d", "density2d_filled")
   # Reference lines take their position as a number; ggplot2 gives these
   # arguments no default, so they would get no control. NA = empty field.
-  refs  <- list(hline = list(yintercept = .ctl_numeric(NA)),
-                vline = list(xintercept = .ctl_numeric(NA)),
+  refs  <- list(hline = list(yintercept = .ctl_numeric(NA, required = TRUE)),
+                vline = list(xintercept = .ctl_numeric(NA, required = TRUE)),
                 abline = list(intercept = .ctl_numeric(NA), slope = .ctl_numeric(NA)))
   enums <- list(direction = c("hv", "vh", "mid"), binaxis = c("x", "y"),
                 stackdir = c("up", "down", "center", "centerwhole"),
@@ -132,9 +132,14 @@
     # (ymin|xmin means either); the Aesthetics tab shows a select for each.
     req   <- unlist(strsplit(c(l$geom$required_aes, l$stat$required_aes), "|", fixed = TRUE))
     extra <- intersect(.aes_extra(), req)
+    # Marked required in the Aesthetics tab: what a computing stat needs (its output
+    # feeds the geom, so qq_line needs sample, not x and y), else the geom's.
+    # Alternatives stay as "ymin|xmin": either one fills the requirement.
+    need  <- if (inherits(l$stat, "StatIdentity")) l$geom$required_aes else l$stat$required_aes
+    need  <- Filter(function(g) any(strsplit(g, "|", fixed = TRUE)[[1]] %in% .aes_names()), need)
     label <- gsub("_", " ", g)
     out[[g]] <- list(label = paste0(toupper(substr(label, 1, 1)), substring(label, 2)),
-                     aes = character(0), extra = extra, params = params, generic = TRUE,
+                     aes = need, extra = extra, params = params, generic = TRUE,
                      # A sample replaces x and y (qq), as counts replace y in a bar.
                      drop = if ("sample" %in% extra) c("x", "y"))
   }
@@ -180,10 +185,10 @@
 }
 
 #' @noRd
-.ctl_numeric <- function(default) {
+.ctl_numeric <- function(default, required = FALSE) {
   # Generic numbers have no known range, so a plain number field instead of
   # a slider.
-  list(type = "numeric", default = as.numeric(default))
+  list(type = "numeric", default = as.numeric(default), required = required)
 }
 
 #' @noRd
@@ -199,7 +204,14 @@
                            step = ctl$step, value = value),
     select  = shiny::selectInput(id, tipped, choices = ctl$choices, selected = value),
     check   = shiny::checkboxInput(id, tipped, value = value),
-    numeric = shiny::numericInput(id, tipped, value = value),
+    # A required field gets the badge and the native required attribute; the
+    # browser then flags it :invalid while empty, which the CSS turns red.
+    numeric = if (isTRUE(ctl$required)) {
+      shiny::div(class = "gd-need", shiny::tagAppendAttributes(
+        shiny::numericInput(id, shiny::tagList(tipped, shiny::span(class = "gd-req-badge", "required")),
+                            value = value),
+        required = NA, .cssSelector = "input"))
+    } else shiny::numericInput(id, tipped, value = value),
     text    = shiny::textInput(id, tipped, value = value)
   )
 }

@@ -25,11 +25,10 @@
   # Built for the plot's mapping; with several layers the server switches
   # every select to the active layer right after start.
   ns <- shiny::NS(id)
-  required <- .aes_required(spec, 0L)
-  shown    <- .aes_shown(spec, 0L)
+  shown <- .aes_shown(spec, 0L)
   lapply(.aes_names(), function(a) {
     shiny::div(id = ns(paste0(a, "_wrap")), class = if (!a %in% shown) "d-none",
-               shiny::selectInput(ns(a), .aes_label(ns, a, a %in% required),
+               shiny::selectInput(ns(a), .aes_label(ns, a),
                                   choices = .column_choices(data),
                                   selected = .or_empty(spec$mapping[[a]])))
   })
@@ -84,17 +83,28 @@
           shiny::updateSelectInput(session, a, selected = sel)
         }
       }
-      # Required aesthetics are starred so beginners see why a plot fails.
-      # Only the star is toggled: updateSelectInput(label =) would replace
-      # the label with plain text and drop its tooltip.
-      session$sendCustomMessage("gd-required", list(
-        all = as.list(session$ns(paste0(.aes_names(), "_req"))),
-        on  = as.list(session$ns(paste0(.aes_required(s, t), "_req")))
-      ))
+      # Required aesthetics carry a "required" badge that stays once filled
+      # (red while empty, grey after), so beginners see why a plot fails.
+      # Only the badge is touched: updateSelectInput(label =) would replace
+      # the label with plain text and drop its tooltip. A layer's empty
+      # select is fine while the plot maps that aesthetic.
+      eff <- .drop_empty(s$mapping)
+      if (t > 0) eff[names(.drop_empty(map))] <- .drop_empty(map)
+      need <- .aes_need(.aes_required(s, t), names(eff))
+      session$sendCustomMessage("gd-required", lapply(.aes_names(), function(a) {
+        list(id = session$ns(paste0(a, "_req")), text = .or_empty(need[[a]]$text),
+             missing = isTRUE(need[[a]]$missing))
+      }))
+      missing <- names(Filter(function(n) n$missing, need))
       shown <- .aes_shown(s, t)
-      session$sendCustomMessage("gd-ui", list(classes = lapply(.aes_extra(), function(a) {
-        list(id = session$ns(paste0(a, "_wrap")), cls = "d-none", on = !a %in% shown)
-      })))
+      session$sendCustomMessage("gd-ui", list(classes = c(
+        lapply(.aes_extra(), function(a) {
+          list(id = session$ns(paste0(a, "_wrap")), cls = "d-none", on = !a %in% shown)
+        }),
+        lapply(.aes_names(), function(a) {
+          list(id = session$ns(paste0(a, "_wrap")), cls = "gd-missing", on = a %in% missing)
+        })
+      )))
     })
   })
 }
@@ -106,11 +116,11 @@
 # ============================================================================ #
 
 #' @noRd
-.aes_label <- function(ns, aes, required) {
+.aes_label <- function(ns, aes) {
+  # The badge starts empty (hidden by CSS); the server fills it right away.
   shiny::tagList(
     .with_tip(aes, paste0("aes.", aes)),
-    shiny::span(id = ns(paste0(aes, "_req")), class = "text-danger ms-1",
-                style = if (!required) "display: none;", "*")
+    shiny::span(id = ns(paste0(aes, "_req")), class = "gd-req-badge")
   )
 }
 
@@ -127,6 +137,26 @@
 .aes_required <- function(spec, target) {
   layers <- if (target == 0) spec$layers else spec$layers[target]
   unique(unlist(lapply(layers, function(l) .geom_info(l$geom)$aes)))
+}
+
+#' @noRd
+.aes_need <- function(groups, mapped) {
+  # groups as ggplot2 writes them: "x" or alternatives "ymin|xmin". Returns
+  # per aesthetic its badge text and whether its group is still unmapped.
+  out <- list()
+  for (g in groups) {
+    alts <- intersect(strsplit(g, "|", fixed = TRUE)[[1]], .aes_names())
+    miss <- !any(alts %in% mapped)
+    for (a in alts) {
+      # A plain requirement beats an alternative naming the same aesthetic.
+      if (identical(out[[a]]$text, "required")) next
+      others <- setdiff(alts, a)
+      out[[a]] <- list(text = if (length(others)) paste("required \u00b7 or", paste(others, collapse = " / "))
+                              else "required",
+                       missing = miss)
+    }
+  }
+  out
 }
 
 #' @noRd

@@ -190,6 +190,12 @@
   .gd-slider .form-group { margin-bottom: 0; }
   .gd-slider { margin-bottom: 1rem; }
   .gd-tip { cursor: help; }
+  /* required badge next to a label: stays when filled (grey), red while empty */
+  .gd-req-badge { margin-left: 0.4rem; font-size: 0.7rem; font-weight: 500;
+                  color: var(--bs-secondary-color); }
+  .gd-req-badge:empty { display: none; }
+  .gd-req-missing, .gd-need:has(input:invalid) .gd-req-badge { color: var(--bs-danger); }
+  .gd-missing .selectize-input, .gd-need input:invalid { border-color: var(--bs-danger); }
   #gd-geom-preview {
     display: none; position: fixed; z-index: 2000; width: 220px; pointer-events: none;
     background: var(--bs-body-bg); border: 1px solid var(--bs-border-color);

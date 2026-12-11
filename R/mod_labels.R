@@ -327,8 +327,24 @@
 
 #' @noRd
 .legend_aes_used <- function(spec) {
+  # Mapped by the user, or computed by a layer's stat (bin_2d and hex fill
+  # by count, count sizes by n): both draw a legend.
   maps <- c(list(spec$mapping), lapply(spec$layers, `[[`, "mapping"))
-  intersect(.legend_aes(), unlist(lapply(maps, function(m) names(.drop_empty(m)))))
+  intersect(.legend_aes(), c(unlist(lapply(maps, function(m) names(.drop_empty(m)))),
+                             unlist(lapply(spec$layers, function(l) .stat_legend_aes(l$geom)))))
+}
+
+#' @noRd
+.stat_legend_aes <- function(geom) {
+  # Legend aesthetics the geom's default stat fills via after_stat(), read
+  # from the installed ggplot2 once per geom.
+  key <- paste0("stat_aes_", geom)
+  if (!is.null(.gd_cache[[key]])) return(.gd_cache[[key]])
+  fn  <- get0(paste0("geom_", geom), envir = asNamespace("ggplot2"), mode = "function")
+  l   <- if (!is.null(fn)) tryCatch(suppressWarnings(fn()), error = function(e) NULL)
+  d   <- if (!is.null(l)) l$stat$default_aes[intersect(names(l$stat$default_aes), .legend_aes())]
+  out <- names(Filter(function(e) grepl("after_stat|stage", paste(deparse(e), collapse = "")), d))
+  .gd_cache[[key]] <- as.character(out)
 }
 
 #' @noRd

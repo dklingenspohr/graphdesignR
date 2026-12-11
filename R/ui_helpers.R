@@ -214,13 +214,16 @@
     if (l) l.style.setProperty('--_sidebar-width', Math.max(300, window.innerWidth / 4) + 'px');
   });
 
-  // Show the required-aesthetic stars named in m.on, hide the others.
-  // Registered on DOM ready, before Shiny connects and sends the first one.
+  // Required-aesthetic badges: text (empty hides it via CSS) and red while
+  // the field is still missing. Registered on DOM ready, before Shiny
+  // connects and sends the first one.
   $(function() {
     Shiny.addCustomMessageHandler('gd-required', function(m) {
-      m.all.forEach(function(id) {
-        var el = document.getElementById(id);
-        if (el) el.style.display = m.on.indexOf(id) >= 0 ? '' : 'none';
+      m.forEach(function(b) {
+        var el = document.getElementById(b.id);
+        if (!el) return;
+        el.textContent = b.text;
+        el.classList.toggle('gd-req-missing', !!b.missing);
       });
     });
     // Server-driven look of toolbar buttons and text fields: toggle classes
