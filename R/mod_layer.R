@@ -13,7 +13,7 @@
   ns <- shiny::NS(id)
   # Thumbnails live in inst/www/geoms (rendered by data-raw/geom_previews.R);
   # the app script shows one next to whichever option the mouse is over.
-  # Generic geoms have no thumbnail: onerror hides the empty frame.
+  # A geom of a newer ggplot2 may lack one: onerror hides the empty frame.
   shiny::addResourcePath("gd-www", system.file("www", package = "graphdesignR"))
   shiny::tagList(
     shiny::tags$img(id = "gd-geom-preview", alt = "", onerror = "this.style.display = 'none';"),
