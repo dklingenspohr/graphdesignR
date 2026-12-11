@@ -22,31 +22,25 @@
       width = "25vw",
       if (picker) shiny::selectInput("dataset", .with_tip("Dataset", "dataset"),
                                      choices = names(datasets)),
-      # Plot size stays visible on every tab: it changes how every other
-      # setting looks, so it should never be hidden behind a tab.
-      shiny::div(
-        class = "d-flex gap-2",
-        shiny::numericInput("plot_w", "Width (px)",  value = 700, min = 100, max = 3000, step = 50),
-        shiny::numericInput("plot_h", "Height (px)", value = 450, min = 100, max = 3000, step = 50)
-      ),
-      # Shown from two layers on; the server keeps choices and visibility in
-      # step with the layer stack.
-      shiny::div(
-        id = "gd-active-layer", class = if (length(spec$layers) < 2) "d-none",
-        shiny::selectInput("active_layer", .with_tip("Active layer", "layer.active"),
-                           choices = .layer_choices(spec)),
-        shiny::div(class = "gd-tab-sub",
-                   "Aesthetics and layer settings apply to this layer. Scales, theme, labels",
-                   "and facets always apply to the whole plot.")
-      ),
+      # Five menus in the order people work: what the plot shows, how groups
+      # differ, how values are read, what is written around it, how it looks.
+      # Each menu holds module slots (gd-sec-<module>) that restore() refills;
+      # slots are named by module, so a module can move between menus freely.
       bslib::navset_underline(
         id = "sections",
-        .section("Layers",     "layer-group",    .mod_layer_ui("layer"),
-                 shiny::div(id = "gd-sec-Legend", secs$Legend)),
-        .section("Aesthetics", "palette",        secs$Aesthetics),
-        .section("Scales",     "ruler-combined", secs$Scales),
-        .section("Theme",      "sliders",        secs$Theme),
-        .section("Labels",     "font",           secs$Labels)
+        .section("Chart", "chart-simple", "What should the plot show?",
+                 # Shown from two layers on; the server keeps choices and
+                 # visibility in step with the layer stack.
+                 shiny::div(
+                   id = "gd-active-layer", class = if (length(spec$layers) < 2) "d-none",
+                   shiny::selectInput("active_layer", .with_tip("Active layer", "layer.active"),
+                                      choices = .layer_choices(spec))
+                 ),
+                 .mod_layer_ui("layer"), .slot("Aes", secs), .slot("Facet", secs)),
+        .section("Colours", "palette", "How are groups told apart?", .slot("Legend", secs)),
+        .section("Axes", "ruler-combined", "How are the values read?", .slot("Scales", secs)),
+        .section("Text", "font", "What is written above and below?", .slot("Labels", secs)),
+        .section("Style", "brush", "How does the plot look?", .slot("Theme", secs))
       )
     ),
     # HTML() is required: tags$style() escapes ">" to "&gt;", which silently
@@ -63,27 +57,34 @@
   # Built from a spec at start and again after undo or loading a variant;
   # the layer stack rebuilds itself and is not listed here.
   list(
-    Aesthetics = shiny::tagList(.mod_aes_ui("aes", data, spec),
-                                .mod_facet_ui("facet", data, spec$facet)),
-    Scales     = .mod_scales_ui("scales", spec$scales, spec$coord),
-    Theme      = .mod_theme_ui("theme", spec$theme),
-    Labels     = .mod_labels_ui("labels", spec$labs, spec$label_style),
-    Legend     = .mod_legend_ui("legend", spec)
+    Aes    = .mod_aes_ui("aes", data, spec),
+    Facet  = .mod_facet_ui("facet", data, spec$facet),
+    Scales = .mod_scales_ui("scales", spec$scales, spec$coord),
+    Theme  = .mod_theme_ui("theme", spec$theme),
+    Labels = .mod_labels_ui("labels", spec$labs, spec$label_style),
+    Legend = .mod_legend_ui("legend", spec)
   )
 }
 
 #' @noRd
-.section <- function(title, icon, ...) {
-  # value keeps the plain title so the tab id stays "Layers" although the
-  # visible title is an icon plus a tooltip-wrapped tag. The gd-sec div is
-  # the slot a restored spec's controls are inserted into.
+.section <- function(title, icon, question, ...) {
+  # value keeps the plain title so the tab id stays "Chart" although the
+  # visible title is an icon plus a tooltip-wrapped tag. The question under
+  # the title says what the menu answers, for people who do not know ggplot2.
   bslib::nav_panel(
     shiny::span(class = "gd-tab", shiny::icon(icon),
                 .with_tip(title, paste0("section.", title), placement = "bottom")),
-    shiny::div(class = "gd-tab-head", title),
-    shiny::div(id = paste0("gd-sec-", title), ...),
+    shiny::div(class = "gd-tab-head", if (title == "Colours") "Colours & legend" else title),
+    shiny::div(class = "gd-tab-sub", question),
+    ...,
     value = title
   )
+}
+
+#' @noRd
+.slot <- function(name, secs) {
+  # The div restore() empties and refills with a rebuilt module UI.
+  shiny::div(id = paste0("gd-sec-", name), secs[[name]])
 }
 
 #' @noRd
@@ -98,6 +99,17 @@
       class = "d-flex align-items-center gap-1 border-0 bg-transparent",
       .icon_button("undo", shiny::icon("rotate-left"), "history.undo"),
       .icon_button("redo", shiny::icon("rotate-right"), "history.redo"),
+      shiny::div(class = "gd-sep"),
+      # Plot size sits with the plot it sizes; it changes how every other
+      # setting looks, so it stays visible whatever menu is open.
+      shiny::div(
+        class = "gd-size-bar d-flex align-items-center gap-1",
+        .with_tip("Size", "plot.size", placement = "bottom"),
+        shiny::numericInput("plot_w", NULL, value = 700, min = 100, max = 3000, step = 50),
+        "\u00d7",
+        shiny::numericInput("plot_h", NULL, value = 450, min = 100, max = 3000, step = 50),
+        "px"
+      ),
       shiny::div(class = "flex-grow-1"),
       .with_tip(shiny::actionButton("save_variant", shiny::tagList(shiny::icon("bookmark"), "Save variant"),
                                     class = "btn-sm btn-outline-secondary"), "variant.save"),
@@ -174,9 +186,14 @@
   .sidebar .nav-underline .nav-link.active { color: var(--bs-primary); }
   .gd-tab { display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
             font-size: 0.75rem; white-space: nowrap; }
-  .gd-tab i { font-size: 1.05rem; }
-  .gd-tab-head { font-size: 1.15rem; font-weight: 600; }
-  .gd-tab-sub { font-size: 0.8rem; color: var(--bs-secondary-color); margin-bottom: 0.5rem; }
+  .gd-tab i { font-size: 18px; }
+  .gd-tab { font-size: 12px; }
+  .gd-tab-head { font-size: 18px; font-weight: 600; line-height: 1.3; }
+  .gd-tab-sub { font-size: 13px; color: var(--bs-secondary-color); margin-bottom: 0.75rem; }
+  /* plot size in the toolbar: compact number fields */
+  .gd-size-bar { font-size: 0.85rem; color: var(--bs-secondary-color); }
+  .gd-size-bar .form-group { margin-bottom: 0; width: auto; }
+  .gd-size-bar input { width: 5rem; height: 30px; padding: 0.15rem 0.4rem; font-size: 0.85rem; }
   /* small caps headings that split a tab into groups (Colours, x axis, ...) */
   .gd-group { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
               color: var(--bs-secondary-color); margin: 1rem 0 0.4rem;

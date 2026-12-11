@@ -31,3 +31,5 @@ Nicht umsetzen ohne User-OK. Neues unten anhängen.
 - [ ] Default-Mapping bevorzugt Datumsspalte für x (economics, txhousing) – aus 09b
 - [ ] bin_2d `bins`/`binwidth`-Controls (Default NULL wird vom generischen Builder übersprungen) – aus 09b
 - [ ] xintercept/yintercept auch als Aes aus Spalten (jetzt nur Zahlenfeld) – aus 09b
+- [ ] Eigenes "Colour by" pro Layer (übersteuert "Applies to") – aus Umbau 10, User 2026-12-11: vorerst nur Plot-Ebene
+- [ ] Klick auf Text im Plot öffnet passendes Menü/Zeile (braucht Klick-Koordinaten → Theme-Element) – aus Design-Handoff 10

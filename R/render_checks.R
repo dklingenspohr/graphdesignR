@@ -23,7 +23,7 @@
     cols    <- c(unlist(mapping, use.names = FALSE), .facet_vars(spec$facet))
     absent  <- setdiff(cols, names(data))
     if (length(absent)) {
-      return(sprintf("Cannot render: the column %s does not exist in %s. Pick another column under Aesthetics.",
+      return(sprintf("Cannot render: the column %s does not exist in %s. Pick another column under Chart.",
                      .quote_list(absent), spec$data_name))
     }
 
@@ -38,12 +38,12 @@
     if (is.null(entry)) next
     missing <- setdiff(entry$aes, names(mapping))
     if (length(missing)) {
-      return(sprintf("Cannot render: the %s geom needs %s. Pick a column for %s under Aesthetics.",
+      return(sprintf("Cannot render: the %s geom needs %s. Pick a column for %s under Chart.",
                      entry$label, .quote_list(missing), .quote_list(missing)))
     }
     extra <- intersect(entry$drop, names(mapping))
     if (length(extra)) {
-      return(sprintf("Cannot render: the %s geom computes %s itself and only takes x. Set %s to (none) under Aesthetics.",
+      return(sprintf("Cannot render: the %s geom computes %s itself and only takes x. Set %s to (none) under Chart.",
                      entry$label, .quote_list(extra), .quote_list(extra)))
     }
     if (!is.null(mapping$shape) && is.numeric(data[[mapping$shape]])) {
@@ -75,25 +75,25 @@
     if (length(need) && all(need %in% mapped)) {
       return(sprintf(paste("Cannot render: %s is set, but this layer drops it while computing.",
                            "A dotplot, for example, bins along x unless binaxis is \"y\":",
-                           "set binaxis to y in the layer, or set %s to (none) under Aesthetics."),
+                           "set binaxis to y in the layer, or set %s to (none) under Chart."),
                      .quote_list(need), .quote_list(need)))
     }
   }
   rules <- list(
     c("requires the following missing aesthetics: ([^.\n]+)",
-      "Cannot render: this geom needs \\1. Pick a column for it under Aesthetics."),
+      "Cannot render: this geom needs \\1. Pick a column for it under Chart."),
     c("requires two of the following aesthetics: ([^.]+)",
-      "Cannot render: this geom needs two of \\1. Pick columns for them under Aesthetics."),
+      "Cannot render: this geom needs two of \\1. Pick columns for them under Chart."),
     c("[Tt]he package .?([A-Za-z0-9.]+).? is required|there is no package called .([A-Za-z0-9.]+).",
       "Cannot render: this geom needs the package \\1\\2. Install it with install.packages(\"\\1\\2\")."),
     c("must only have an? .?x.? or .?y.? aesthetic",
-      "Cannot render: this geom takes x or y, not both. Set one of them to (none) under Aesthetics."),
+      "Cannot render: this geom takes x or y, not both. Set one of them to (none) under Chart."),
     c("[Cc]ontinuous variable cannot be mapped to (the )?.?shape",
       "Cannot render: shape needs a categorical column. Choose a text or factor column for shape."),
     c("[Dd]iscrete values? supplied to (a )?continuous scale|[Cc]ontinuous values? supplied to (a )?discrete scale",
       "Cannot render: a column's type does not fit this geom (numbers vs. categories). Try another column."),
     c("object '([^']+)' not found",
-      "Cannot render: '\\1' was not found in the data. Pick another column under Aesthetics.")
+      "Cannot render: '\\1' was not found in the data. Pick another column under Chart.")
   )
   for (r in rules) {
     hit <- regmatches(msg, regexpr(r[1], msg, perl = TRUE))

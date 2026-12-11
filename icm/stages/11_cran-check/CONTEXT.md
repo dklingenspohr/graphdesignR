@@ -1,4 +1,4 @@
-# 10_cran-check - Release-Prüfung für CRAN
+# 11_cran-check - Release-Prüfung für CRAN
 
 One job: Paket so prüfen, dass Einreichung ohne Rückfragen durchgeht; Einreichung macht der User.
 
@@ -9,7 +9,7 @@ One job: Paket so prüfen, dass Einreichung ohne Rückfragen durchgeht; Einreich
 Do NOT load: `icm/stages/*` außer dieser.
 
 ## Process
-1. Stop, falls `09_addin-docs/output/check.md` nicht `pass`.
+1. Stop, falls `10f_style/output/check.md` nicht `pass`.
 2. `devtools::check(args = "--as-cran")` lokal.
 3. `devtools::spell_check()`, `urlchecker::url_check()` (falls installiert).
 4. `devtools::check_win_devel()` – nur nach User-OK (sendet an win-builder, Mail an Maintainer).

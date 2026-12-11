@@ -21,7 +21,7 @@
   shiny::tagList(
     shiny::div(class = "gd-group", "Legend"),
     shiny::div(id = ns("none"), class = paste("gd-tab-sub", if (!none) "d-none"),
-               "No legend yet. Map colour, fill, size or shape under Aesthetics first;",
+               "No legend yet. Map colour, fill, size or shape under Chart first;",
                "then titles, entries and placement can be edited here."),
     shiny::div(
       id = ns("cards"), class = if (none) "gd-disabled",

@@ -23,6 +23,15 @@ test_that("ui builds with and without dataset picker", {
   expect_s3_class(.build_app_ui(list(df = mtcars), picker = FALSE), "shiny.tag.list")
 })
 
+test_that("sidebar has the five menus in work order, size sits above the plot", {
+  html <- htmltools::renderTags(.build_app_ui(list(df = mtcars), picker = FALSE))$html
+  tabs <- regmatches(html, gregexpr("(?<=data-value=\")[A-Za-z]+", html, perl = TRUE))[[1]]
+  expect_identical(unique(tabs), c("Chart", "Colours", "Axes", "Text", "Style"))
+  # The size fields sit in the plot toolbar, between redo and save variant.
+  pos <- sapply(c("redo", "plot_w", "save_variant"), function(i) regexpr(sprintf("id=\"%s\"", i), html))
+  expect_false(is.unsorted(pos))
+})
+
 # ============================================================================ #
 # Server Behaviour                                                             #
 # ---------------------------------------------------------------------------- #
