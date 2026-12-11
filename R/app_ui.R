@@ -29,13 +29,10 @@
         id = "sections",
         .section("Chart", "chart-simple", "What should the plot show?",
                  .mod_layer_ui("layer"), .slot("Facet", secs)),
-        # ponytail: plot-level colour/fill/size/shape selects until the
-        # Colours menu gets its own module (stage 10c).
-        .section("Colours", "palette", "How are groups told apart?",
-                 .slot("Aes", secs), .slot("Legend", secs)),
-        .section("Axes", "ruler-combined", "How are the values read?", .slot("Scales", secs)),
-        .section("Text", "font", "What is written above and below?", .slot("Labels", secs)),
-        .section("Style", "brush", "How does the plot look?", .slot("Theme", secs))
+        .section("Colours", "palette", "How are groups told apart?", .slot("Colours", secs)),
+        .section("Axes", "ruler-combined", "How are the values read?", .slot("Axes", secs)),
+        .section("Text", "font", "What is written above and below?", .slot("Text", secs)),
+        .section("Style", "brush", "How does the plot look?", .mod_style_ui("style", secs))
       )
     ),
     # HTML() is required: tags$style() escapes ">" to "&gt;", which silently
@@ -43,7 +40,10 @@
     shiny::tags$head(shiny::tags$style(shiny::HTML(.app_css())),
                      shiny::tags$script(shiny::HTML(.app_js()))),
     .build_plot_card(),
-    .build_code_drawer()
+    .build_code_drawer(),
+    # Hover box for column descriptions: at page level, because a box inside
+    # one menu would be hidden together with that menu.
+    shiny::div(id = "gd-col-desc", role = "tooltip")
   )
 }
 
@@ -52,12 +52,11 @@
   # Built from a spec at start and again after undo or loading a variant;
   # the layer stack rebuilds itself and is not listed here.
   list(
-    Aes    = .mod_aes_ui("aes", data, spec),
     Facet  = .mod_facet_ui("facet", data, spec$facet),
-    Scales = .mod_scales_ui("scales", spec$scales, spec$coord),
-    Theme  = .mod_theme_ui("theme", spec$theme),
-    Labels = .mod_labels_ui("labels", spec$labs, spec$label_style),
-    Legend = .mod_legend_ui("legend", spec)
+    Axes   = .mod_axes_ui("axes", spec),
+    Style  = .mod_style_presets_ui("style", spec$theme),
+    Text   = .mod_text_ui("text", spec),
+    Colours = .mod_colours_ui("colours", data, spec)
   )
 }
 
@@ -128,9 +127,6 @@
 .build_code_drawer <- function() {
   # Sticky bar at the bottom of the main area; Bootstrap's own collapse opens
   # the code upwards, so no extra JS or dependency is needed.
-  # ponytail: navigator.clipboard needs a secure context; localhost and the
-  # RStudio viewer qualify. Add a textarea fallback if a host refuses it.
-  copy_js <- "navigator.clipboard.writeText(document.getElementById('code').innerText)"
   shiny::div(
     class = "gd-code-bar position-sticky bottom-0 bg-body border-top shadow-sm",
     style = "z-index: 10;",
@@ -139,10 +135,17 @@
       shiny::tags$button(type = "button", class = "btn btn-sm btn-link text-decoration-none",
                          `data-bs-toggle` = "collapse", `data-bs-target` = "#code_drawer",
                          `aria-expanded` = "false", `aria-controls` = "code_drawer",
-                         "\u25B4 Code"),
-      shiny::tags$button(id = "copy_code", type = "button",
-                         class = "btn btn-sm btn-outline-secondary",
-                         onclick = copy_js, "Copy")
+                         "\u25B4 Show Code"),
+      # Closes the app; graphdesignR() returns the plot (p <- graphdesignR()),
+      # as a ggplot or as a PNG image.
+      shiny::div(
+        class = "d-flex gap-1 align-items-center",
+        shiny::span(class = "gd-hint me-1", "Save and Exit as"),
+        .with_tip(shiny::actionButton("done", "ggplot", class = "btn-sm btn-primary"),
+                  "app.done", placement = "top"),
+        .with_tip(shiny::actionButton("done_png", "PNG", class = "btn-sm btn-outline-primary"),
+                  "app.done_png", placement = "top")
+      )
     ),
     # Absolute above the bar: opening overlays the preview instead of
     # shrinking it, so the plot never jumps while code is being read.
@@ -208,12 +211,15 @@
   .gd-req-badge:empty { display: none; }
   .gd-req-missing, .gd-need:has(input:invalid) .gd-req-badge { color: var(--bs-danger); }
   .gd-missing .selectize-input, .gd-need input:invalid { border-color: var(--bs-danger); }
-  #gd-geom-preview {
+  #gd-geom-preview, #gd-col-desc {
     display: none; position: fixed; z-index: 2000; width: 220px; pointer-events: none;
     background: var(--bs-body-bg); border: 1px solid var(--bs-border-color);
     border-radius: var(--bs-border-radius); box-shadow: var(--bs-box-shadow);
   }
-  /* notifications sit above the code bar instead of covering Copy */
+  #gd-col-desc { padding: 0.4rem 0.6rem; font-size: 13px; }
+  /* the empty choice ((none), Automatic) lines up with the other options */
+  .selectize-dropdown .option[data-value=\"\"] { text-align: left; }
+  /* notifications sit above the code bar instead of covering Save and Exit */
   #shiny-notification-panel { bottom: calc(var(--gd-footer-h) + 1rem); }
   /* labels: one row per label, separated by thin lines */
   .gd-lab { border-bottom: 1px solid var(--bs-border-color); padding: 0.75rem 0; }
@@ -260,6 +266,75 @@
   .gd-col-row .gd-req-badge { display: block; margin-left: 0; }
   .gd-cols { margin-bottom: 0.75rem; }
   /* More options: quiet link that folds rare settings away */
+  .gd-strong .control-label { font-weight: 600; }
+  .gd-swatch-in { width: 3rem; height: 2rem; padding: 0.1rem; border: 1px solid #b8bec4;
+                  border-radius: 6px; background: none; cursor: pointer; }
+  /* segmented switch: radio buttons drawn as equal buttons in one frame */
+  .gd-seg .shiny-options-group { display: flex; flex-wrap: nowrap; gap: 0; border: 1px solid #b8bec4;
+                                 border-radius: 6px; overflow: hidden; }
+  .gd-seg .shiny-options-group > label { flex: 1 1 0; min-width: 0; margin: 0; padding: 0 !important;
+                                         text-align: center; cursor: pointer; }
+  .gd-seg .shiny-options-group > label + label { border-left: 1px solid #b8bec4; }
+  .gd-seg .shiny-options-group > label > span { display: block; padding: 0.35rem 0.1rem; font-size: 13px;
+                                                overflow: hidden; text-overflow: ellipsis; }
+  .gd-seg .shiny-options-group > label:has(input:checked) { background: var(--bs-primary); color: #fff; }
+  .gd-seg input, .gd-tiles input { position: absolute !important; opacity: 0; pointer-events: none;
+                                   margin: 0 !important; width: 1px; height: 1px; }
+  /* tile picker: two columns, chosen tile framed in the primary colour */
+  .gd-tiles .shiny-options-group { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  .gd-tiles .shiny-options-group > .radio { margin: 0; }
+  .gd-tiles .shiny-options-group > .radio > label { display: block; border: 1px solid #dee2e6;
+                                                    border-radius: 8px; padding: 0.4rem; margin: 0;
+                                                    cursor: pointer; }
+  .gd-tiles .shiny-options-group > .radio > label:has(input:checked) {
+    border: 2px solid var(--bs-primary); padding: calc(0.4rem - 1px); }
+  .gd-tiles .shiny-options-group > .radio > label > span { display: block; }
+  .gd-strip { display: flex; height: 14px; border-radius: 3px; overflow: hidden; margin-bottom: 0.25rem; }
+  .gd-strip i { flex: 1 1 0; }
+  .gd-tile-name { font-size: 13px; }
+  /* Style: sub-tab switch (grey track, white active tab) */
+  .gd-subtabs .shiny-options-group { display: flex; gap: 0; background: #f1f3f5; border-radius: 8px; padding: 3px; }
+  .gd-subtabs .shiny-options-group > label { flex: 1 1 0; margin: 0; padding: 0 !important; text-align: center;
+                                             cursor: pointer; }
+  .gd-subtabs .shiny-options-group > label > span { display: block; padding: 0.3rem; border-radius: 6px;
+                                                    font-size: 13px; color: var(--bs-secondary-color); }
+  .gd-subtabs .shiny-options-group > label:has(input:checked) > span {
+    background: #fff; color: var(--bs-body-color); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.15); }
+  .gd-subtabs input { position: absolute !important; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+  /* preset tiles: sketch of the theme */
+  .gd-mini { height: 64px; padding: 6px; border-radius: 4px; margin-bottom: 0.25rem; }
+  .gd-mini-panel { position: relative; height: 100%; }
+  .gd-mini-panel i { position: absolute; width: 6px; height: 6px; border-radius: 50%; }
+  /* custom rows: name | show | colour | width or size */
+  .gd-custom-row { display: grid; grid-template-columns: minmax(0, 1fr) 1.5rem 3rem 4.5rem; align-items: center;
+                   column-gap: 0.5rem; margin-bottom: 0.35rem; font-size: 14px;
+                   min-height: 2.375rem; }  /* every row as tall as one with a number field */
+  .gd-custom-row .form-group, .gd-custom-row .checkbox { margin: 0; }
+  .gd-custom-row .gd-swatch-in { width: 2.5rem; height: 1.6rem; }
+  /* no grey fade while a sidebar part redraws: controls stay as they are (User 2026-12-11) */
+  .sidebar .recalculating { opacity: 1 !important; transition: none !important; }
+  /* colour fields: only the colour itself, no frame around it (User 2026-12-11) */
+  /* faint shadow: invisible on dark colours, keeps white visible on white */
+  .gd-swatch-in { border: none; padding: 0; border-radius: 4px;
+                  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.25); }
+  .gd-swatch-in::-webkit-color-swatch-wrapper { padding: 0; }
+  .gd-swatch-in::-webkit-color-swatch { border: none; border-radius: 4px; }
+  .gd-swatch-in::-moz-color-swatch { border: none; border-radius: 4px; }
+  /* legend entry names: colour dot, original value, new name */
+  .gd-entry { display: grid; grid-template-columns: 0.75rem 3.5rem minmax(0, 1fr); align-items: center;
+              column-gap: 0.4rem; margin-bottom: 0.35rem; }
+  .gd-entry .form-group { margin-bottom: 0; }
+  .gd-entry-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; }
+  .gd-entry-val { font-size: 13px; color: var(--bs-secondary-color); overflow: hidden; text-overflow: ellipsis; }
+  /* axis range: two number fields with the word to between, on one line */
+  .gd-range { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+  .gd-range .form-group { margin-bottom: 0; flex: 1 1 0; }
+  .gd-more { margin-bottom: 0.75rem; }
+  /* info box: light blue note at the end of a menu */
+  .gd-info { background: #eef6fb; border-radius: 8px; padding: 0.6rem 0.75rem; font-size: 13px;
+             color: var(--bs-secondary-color); margin: 1rem 0; }
+  .gd-num { width: 5rem; }
+  .gd-num .form-group { margin-bottom: 0; }
   .gd-more-link { border: 0; background: none; padding: 0; color: var(--bs-primary);
                   text-align: left; font-size: 15px; }
   .gd-more-arrow { display: inline-block; margin-right: 0.35rem; transition: transform 0.2s; }
@@ -271,6 +346,8 @@
   /* label style toolbar: groups of icon buttons split by thin lines */
   .gd-toolbar { display: flex; align-items: center; gap: 0.15rem; margin-top: 0.5rem; }
   .gd-toolbar .form-group { margin-bottom: 0; width: 100%; }
+  /* style toolbar block: invisible gap to the field it styles */
+  .gd-style { margin-bottom: 0.5rem; }
   .gd-sep { width: 1px; align-self: stretch; margin: 0.2rem 0.35rem; background: var(--bs-border-color); }
   .gd-lab:has(.collapse.show) .gd-lab-preview,
   .gd-lab:has(.collapsing) .gd-lab-preview { display: none; }
@@ -315,6 +392,9 @@
       margin-bottom: var(--gd-footer-h);
       overflow-y: scroll;
     }
+    /* bslib keeps the top free for its collapse button; ours sits in the
+       footer, so the content starts at normal padding */
+    .bslib-sidebar-layout > .sidebar > .sidebar-content { padding-top: var(--_padding); }
     .bslib-sidebar-layout > .collapse-toggle {
       top: auto !important; bottom: 0 !important;
       left: 0 !important; right: auto !important;

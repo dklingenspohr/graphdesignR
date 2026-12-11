@@ -19,31 +19,25 @@
        caption     = list(caption = "Caption",  element = "plot.caption"),
        x           = list(caption = "x-axis",   element = "axis.title.x"),
        y           = list(caption = "y-axis",   element = "axis.title.y"),
-       x_ticks     = list(caption = "x-axis ticks", element = "axis.text.x", text = FALSE,
-                          angle = TRUE, preview = "Tick labels"),
-       y_ticks     = list(caption = "y-axis ticks", element = "axis.text.y", text = FALSE,
-                          angle = TRUE, preview = "Tick labels"),
+       x_ticks     = list(caption = "x-axis ticks", element = "axis.text.x", text = FALSE),
+       y_ticks     = list(caption = "y-axis ticks", element = "axis.text.y", text = FALSE),
        legend      = list(caption = "Titles", element = "legend.title", text = "legend"),
-       legend_text = list(caption = "Entries", element = "legend.text", text = FALSE,
-                          preview = "Labels next to the keys"))
+       legend_text = list(caption = "Entries", element = "legend.text", text = FALSE))
 }
 
 #' @noRd
-.label_rows <- function(legend = FALSE) {
-  # Labels tab rows, or (legend = TRUE) the legend rows of the Layers tab.
-  rows <- c("legend", "legend_text")
-  if (legend) rows else setdiff(names(.label_elements()), rows)
+.label_rows <- function(menu = "text") {
+  # The labels each menu styles: Text its rows, Axes and Colours the
+  # toolbars inside their cards.
+  switch(menu,
+         text   = c("title", "subtitle", "caption"),
+         axes   = c("x", "y", "x_ticks", "y_ticks"),
+         legend = c("legend", "legend_text"))
 }
 
 #' @noRd
 .label_kind <- function(el) {
   if (is.null(el$text)) "text" else if (isFALSE(el$text)) "none" else "legend"
-}
-
-#' @noRd
-.text_labels <- function() {
-  els <- .label_elements()
-  names(els)[vapply(els, .label_kind, character(1)) == "text"]
 }
 
 #' @noRd
@@ -64,7 +58,10 @@
 #' @noRd
 .family_input <- function(id, label, current) {
   shiny::selectizeInput(id, label, choices = .family_choices(current), selected = .or_empty(current),
-                        width = "100%", options = list(create = TRUE))
+                        width = "100%",
+                        # The placeholder names the empty choice, which selectize
+                        # would otherwise show as a blank box.
+                        options = list(create = TRUE, placeholder = "Default font"))
 }
 
 #' @noRd
@@ -74,17 +71,15 @@
 
 #' @noRd
 .mod_labels_ui <- function(id, labs = .new_spec()$labs, label_style = list(),
-                           which = .label_rows()) {
-  # which: the rows this instance shows; the legend rows live in the Layers
-  # tab as a second instance of the same module.
+                           which = .label_rows(), open = NULL) {
+  # which: the rows this instance shows; open: the row shown expanded.
   ns  <- shiny::NS(id)
   els <- .label_elements()[which]
-  key <- function(text) shiny::span(class = "gd-lab-key", text)
   rows <- lapply(names(els), function(l) {
     nid  <- function(suffix) ns(paste0(l, "_", suffix))
     body <- nid("body")
-    kind  <- .label_kind(els[[l]])
-    angle <- isTRUE(els[[l]]$angle)
+    kind <- .label_kind(els[[l]])
+    show <- identical(l, open)
     shiny::div(
       id    = nid("row"),
       class = "gd-lab",
@@ -102,55 +97,67 @@
                      "style.hidden"),
         shiny::tags$button(type = "button", class = "btn gd-icon-btn gd-chevron",
                            `data-bs-toggle` = "collapse", `data-bs-target` = paste0("#", body),
-                           `aria-expanded` = "false", `aria-controls` = body,
+                           `aria-expanded` = if (show) "true" else "false", `aria-controls` = body,
                            `aria-label` = "Edit label", shiny::icon("chevron-down"))
       ),
       shiny::div(
         id    = body,
-        class = "collapse",
+        class = paste("collapse", if (show) "show"),
+        # Style toolbar right above the field it styles (decisions.md).
+        .label_toolbar(ns, l, label_style),
         if (kind == "text") shiny::div(class = "gd-lab-input",
                                        shiny::textInput(ns(l), NULL, value = .or_empty(labs[[l]]), width = "100%",
                                                         placeholder = paste(els[[l]]$caption, "text"))),
-        # One title per legend; empty keeps the column name ggplot2 shows.
-        if (kind == "legend") shiny::div(class = "gd-lab-grid mb-2", lapply(.legend_aes(), function(a) {
-          # display: contents keeps key and field as two grid cells while one
-          # wrapper can hide both (d-none) when nothing is mapped to `a`.
-          shiny::div(id = ns(paste0("legend_", a, "_pair")), style = "display: contents;",
-                     key(a),
-                     shiny::div(shiny::textInput(ns(paste0("legend_", a)), NULL, value = .or_empty(labs[[a]]),
-                                                 width = "100%", placeholder = "Column name")))
-        })),
-        # One toolbar row: size | face | colour | alignment, each group split
-        # by a thin line; every button explains itself in its tooltip.
-        shiny::div(
-          class = "gd-toolbar",
-          .icon_button(nid("minus"), "\u2212", "style.size"),
-          shiny::span(class = "gd-size", shiny::uiOutput(nid("size"), inline = TRUE)),
-          .icon_button(nid("plus"), "+", "style.size"),
-          shiny::span(class = "gd-sep"),
-          .icon_button(nid("bold"),   shiny::icon("bold"),   "style.bold"),
-          .icon_button(nid("italic"), shiny::icon("italic"), "style.italic"),
-          shiny::span(class = "gd-sep"),
-          .colour_dot(nid("colour")),
-          shiny::span(class = "gd-sep"),
-          lapply(names(.align_positions()), function(pos) {
-            .icon_button(nid(pos), shiny::icon(paste0("align-", pos)), paste0("style.", pos))
-          })
-        ),
-        # Font select and angle do not fit the toolbar: second row.
-        shiny::div(
-          class = "gd-toolbar",
-          shiny::div(class = "flex-grow-1 gd-min0", .family_input(nid("family"), NULL, label_style[[l]]$family)),
-          if (angle) shiny::span(class = "gd-sep"),
-          if (angle) .icon_button(nid("ccw"), "\u2212", "style.angle"),
-          if (angle) shiny::span(class = "gd-size", shiny::uiOutput(nid("angle"), inline = TRUE)),
-          if (angle) .icon_button(nid("cw"), "+", "style.angle")
-        )
+        if (kind == "legend") .legend_title_fields(ns, labs)
       )
     )
   })
-  shiny::tagList(if (any(which %in% .text_labels())) shiny::uiOutput(ns("count"), class = "gd-tab-sub"),
-                 rows)
+  shiny::tagList(rows)
+}
+
+#' @noRd
+.label_toolbar <- function(ns, l, label_style = list()) {
+  # The style controls of one text element; shared by the label rows of the
+  # Text menu, the axis cards and the legend in Colours. No font here: it is
+  # set once for all text in Style (decisions.md).
+  nid <- function(suffix) ns(paste0(l, "_", suffix))
+  # gd-style ends in an invisible gap, so the toolbar never runs into the
+  # field below it (decisions.md).
+  shiny::div(
+    class = "gd-style",
+    # One toolbar row: size | face | colour | alignment, each group split
+    # by a thin line; every button explains itself in its tooltip.
+    shiny::div(
+      class = "gd-toolbar",
+      .icon_button(nid("minus"), "\u2212", "style.size"),
+      shiny::span(class = "gd-size", shiny::uiOutput(nid("size"), inline = TRUE)),
+      .icon_button(nid("plus"), "+", "style.size"),
+      shiny::span(class = "gd-sep"),
+      .icon_button(nid("bold"),   shiny::icon("bold"),   "style.bold"),
+      .icon_button(nid("italic"), shiny::icon("italic"), "style.italic"),
+      shiny::span(class = "gd-sep"),
+      .colour_dot(nid("colour")),
+      shiny::span(class = "gd-sep"),
+      lapply(names(.align_positions()), function(pos) {
+        .icon_button(nid(pos), shiny::icon(paste0("align-", pos)), paste0("style.", pos))
+      })
+    )
+  )
+}
+
+#' @noRd
+.legend_title_fields <- function(ns, labs) {
+  # One title per size/shape legend (the colour legend's title has its own
+  # field); empty keeps the column name ggplot2 shows.
+  key <- function(text) shiny::span(class = "gd-lab-key", text)
+  shiny::div(class = "gd-lab-grid mb-2", lapply(c("size", "shape"), function(a) {
+    # display: contents keeps key and field as two grid cells while one
+    # wrapper can hide both (d-none) when nothing is mapped to `a`.
+    shiny::div(id = ns(paste0("title_", a, "_pair")), style = "display: contents;",
+               key(a),
+               shiny::div(shiny::textInput(ns(paste0("title_", a)), NULL, value = .or_empty(labs[[a]]),
+                                           width = "100%", placeholder = "Column name")))
+  }))
 }
 
 #' @noRd
@@ -170,18 +177,18 @@
       }
       if (text) shiny::observeEvent(input[[l]], ignoreInit = TRUE, set_lab(l, input[[l]]))
       if (kind == "legend") {
-        for (a in .legend_aes()) local({
+        for (a in c("size", "shape")) local({
           a <- a
-          shiny::observeEvent(input[[paste0("legend_", a)]], ignoreInit = TRUE,
-                              set_lab(a, input[[paste0("legend_", a)]]))
+          shiny::observeEvent(input[[paste0("title_", a)]], ignoreInit = TRUE,
+                              set_lab(a, input[[paste0("title_", a)]]))
         })
         # Only legends that exist get a title field: an aesthetic mapped in
         # the plot or in any layer.
         shiny::observe({
           resync()
           used <- .legend_aes_used(spec())
-          session$sendCustomMessage("gd-ui", list(classes = lapply(.legend_aes(), function(a) {
-            list(id = session$ns(paste0("legend_", a, "_pair")), cls = "d-none", on = !a %in% used)
+          session$sendCustomMessage("gd-ui", list(classes = lapply(c("size", "shape"), function(a) {
+            list(id = session$ns(paste0("title_", a, "_pair")), cls = "d-none", on = !a %in% used)
           })))
         })
       }
@@ -200,25 +207,6 @@
       }
 
       shiny::observeEvent(inp("eye"), set(hidden = if (isTRUE(style()$hidden)) NULL else TRUE))
-
-      shiny::observeEvent(inp("family"), ignoreInit = TRUE, {
-        set(family = if (!identical(inp("family"), "")) inp("family"))
-      })
-
-      # Rotated x ticks only line up with their tick when right-aligned, so
-      # the first rotation also sets hjust = 1 unless an alignment was chosen;
-      # back at 0 degrees that automatic alignment is dropped again.
-      step_angle <- function(by) {
-        new   <- min(90, max(-90, .or_default(style()$angle, 0) + by))
-        hjust <- style()$hjust
-        if (l == "x_ticks") {
-          if (new != 0 && is.null(hjust)) hjust <- 1
-          if (new == 0 && identical(hjust, 1)) hjust <- NULL
-        }
-        set(angle = if (new != 0) new, hjust = hjust)
-      }
-      shiny::observeEvent(inp("cw"),  step_angle(15))
-      shiny::observeEvent(inp("ccw"), step_angle(-15))
 
       # Sizes step in whole points from the rounded theme default; landing on
       # the default again stores NULL so no size appears in the code.
@@ -253,23 +241,14 @@
         set(colour = if (length(v) && grepl("^#[0-9A-Fa-f]{6}$", v)) v else NULL)
       })
 
-      output[[paste0(out, "angle")]] <- shiny::renderUI({
-        v <- style()$angle
-        if (is.null(v)) shiny::span(class = "text-muted", "0\u00b0") else paste0(v, "\u00b0")
-      })
-
       output[[paste0(out, "size")]] <- shiny::renderUI({
         v <- style()$size
         if (is.null(v)) shiny::span(class = "text-muted", paste(round(defaults()$size), "pt"))
         else paste(v, "pt")
       })
-      output[[paste0(out, "preview")]] <- shiny::renderUI({
-        hidden  <- isTRUE(style()$hidden)
-        content <- switch(kind,
-          none   = els[[l]]$preview,
-          legend = .legend_preview(spec()$labs, spec()$mapping, .legend_aes_used(spec())),
-          text   = return(.label_preview(l, spec()$labs[[l]], spec()$mapping, hidden)))
-        if (hidden) shiny::tags$s(content) else content
+      # Only the text rows of the Text menu show a summary in their header.
+      if (text) output[[paste0(out, "preview")]] <- shiny::renderUI({
+        .label_preview(spec()$labs[[l]], isTRUE(style()$hidden))
       })
 
       # Buttons and the text field mirror the spec through one message, so
@@ -291,15 +270,9 @@
         }
         session$sendCustomMessage("gd-ui", list(
           classes = cls,
-          css     = if (text) list(list(id = session$ns(l), css = .label_css(f, h, st$colour)))
+          css     = if (text) list(list(id = session$ns(l), css = .label_css(f, st$colour)))
         ))
       })
-    })
-
-    output$count <- shiny::renderText({
-      labs <- .text_labels()
-      n <- sum(vapply(spec()$labs[labs], function(x) nzchar(.or_empty(x)), logical(1)))
-      paste(n, "of", length(labs), "labels set")
     })
   })
 }
@@ -330,7 +303,7 @@
   # Mapped by the user, or computed by a layer's stat (bin_2d and hex fill
   # by count, count sizes by n): both draw a legend.
   maps <- c(list(spec$mapping), lapply(spec$layers, `[[`, "mapping"))
-  intersect(.legend_aes(), c(unlist(lapply(maps, function(m) names(.drop_empty(m)))),
+  intersect(.legend_aes(), c(unlist(lapply(maps, function(m) names(.drop_na(.drop_empty(m))))),
                              unlist(lapply(spec$layers, function(l) .stat_legend_aes(l$geom)))))
 }
 
@@ -348,34 +321,19 @@
 }
 
 #' @noRd
-.legend_preview <- function(labs, mapping, used = intersect(.legend_aes(), names(.drop_empty(mapping)))) {
-  # One entry per mapped legend aesthetic: its title, or the column ggplot2
-  # uses when none is set.
-  if (length(used) == 0) return("No legend: map colour, fill, size or shape")
-  paste(vapply(used, function(a) {
-    if (nzchar(.or_empty(labs[[a]]))) labs[[a]] else paste("Auto:", .or_default(mapping[[a]], "layer column"))
-  }, character(1)), collapse = " \u00b7 ")
-}
-
-#' @noRd
-.label_css <- function(face, hjust, colour = NULL) {
+.label_css <- function(face, colour = NULL) {
+  # Bold, italic and colour show in the field; alignment only in the plot,
+  # the field stays left-aligned for typing (User 2026-12-11).
   list(`font-weight` = if (grepl("bold", face)) "700" else "400",
        `font-style`  = if (grepl("italic", face)) "italic" else "normal",
-       `text-align`  = c("left", "center", "right")[match(hjust, .align_positions(), nomatch = 1)],
        color         = .or_default(colour, ""))
 }
 
 #' @noRd
-.label_preview <- function(label, text, mapping, hidden = FALSE) {
-  # Empty axis labels show the column ggplot2 will use, marked as automatic.
-  content <- if (nzchar(.or_empty(text))) {
-    text
-  } else if (label %in% c("x", "y") && !is.null(mapping[[label]])) {
-    paste("Auto:", mapping[[label]])
-  } else {
-    "Empty"
-  }
-  if (hidden) shiny::tags$s(content) else content
+.label_preview <- function(text, hidden = FALSE) {
+  # An empty row shows no summary; a filled one its text (CSS shortens it).
+  if (!nzchar(.or_empty(text))) return(NULL)
+  if (hidden) shiny::tags$s(text) else text
 }
 
 # ============================================================================ #

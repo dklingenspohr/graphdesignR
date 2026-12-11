@@ -43,6 +43,11 @@
     "aes.colour"         = "Column that sets the colour of points, lines and outlines.",
     "aes.fill"           = "Column that sets the fill colour of bars, boxes and areas.",
     "aes.size"           = "Column that sets the size of points or text.",
+    "colour.by"          = "Column whose values each get their own colour; points and lines are coloured, bars and areas filled.",
+    "colour.one"         = "One colour for every layer.",
+    "colour.applies"     = "Layers that take the colours; untick one to keep it in its plain colour.",
+    "legend.show"        = "Show or hide the legend; the position is kept.",
+    "legend.entries"     = "Rename the values shown in the legend; empty keeps the value.",
     "aes.shape"          = "Column that sets the point symbol; works best with few categories.",
     "aes.group"          = "Column that splits the data into groups, e.g. one line per group.",
     "aes.label"          = "Column with the text to print; needed by text labels.",
@@ -60,29 +65,27 @@
     "param.xintercept"   = "Position of the vertical line on the x axis.",
     "param.slope"        = "Slope of the line; empty means 1.",
     "param.intercept"    = "Where the line crosses the y axis; empty means 0.",
-    "theme.base"         = "Complete theme that sets the overall look.",
     "theme.base_size"    = "Base font size in points; all text scales with it.",
-    "theme.legend"       = "Where the legend is placed, or hide it.",
+    "theme.legend"       = "Where the legend is placed; Inside puts it into the top right corner of the plot.",
     "theme.legend_dir"   = "Stack legend keys vertically or side by side; automatic follows the position.",
     "label.legend"       = "Titles of the colour, fill, size and shape legends; empty keeps the column name.",
     "label.legend_text"  = "Labels next to the legend keys.",
     "legend.placement"   = "Where the legend sits and whether its keys stack or run side by side.",
-    "theme.grid"         = "Background grid lines: all, only the major ones at the labelled ticks, or none.",
     "theme.family"       = "Font family for all text; type a name to use another installed font.",
-    "theme.panel_bg"     = "Background behind the data area.",
-    "theme.plot_bg"      = "Background of the whole plot, including titles and legend.",
     "facet.type"         = "Wrap fills rows of panels; side by side and stacked keep panels in one row or column.",
     "facet.by2"          = "A second column for the other direction: a grid of panels, one per combination.",
     "facet.var"          = "Column whose values each get their own panel.",
     "facet.rows"         = "Column whose values become rows of panels.",
     "facet.cols"         = "Column whose values become columns of panels.",
     "facet.scales"       = "Shared axes make panels comparable; free axes fit each panel's own range.",
-    "scale.colour"       = "Colour palette for the column mapped to colour.",
+    "scale.colour"       = "Colours used for the values; numbers get colour gradients.",
     "scale.fill"         = "Colour palette for the column mapped to fill.",
     "scale.limits"       = "Lowest and highest value on the axis; empty keeps the data range. Data outside is dropped.",
     "scale.log"          = "Logarithmic axis (base 10) for values that span several orders of magnitude.",
     "scale.breaks"       = "One tick per line: a value, optionally followed by = and its label, e.g. 1 = Low.",
-    "coord"              = "Flip swaps the x and y axes; polar wraps the plot into a circle.",
+    "axis.swap"          = "Swap the axes: what ran along the bottom now runs up the side, so bars lie flat.",
+    "axis.polar"         = "Wraps the plot into a circle; bars stacked in one column become a pie.",
+    "axis.rot"           = "Turn the values along the axis, e.g. so long names do not overlap.",
     "label.x_ticks"      = "The values printed along the horizontal axis.",
     "label.y_ticks"      = "The values printed along the vertical axis.",
     "label.title"        = "Main title above the plot.",
@@ -98,12 +101,13 @@
     "style.center"       = "Align centre.",
     "style.right"        = "Align right.",
     "style.hidden"       = "Show or hide this label in the plot; the text is kept.",
-    "style.angle"        = "Rotate the text in steps of 15 degrees.",
     "history.undo"       = "Undo the last change.",
     "history.redo"       = "Redo the change you just undid.",
     "variant.save"       = "Keep the current design as a variant to compare later (up to four).",
     "variant.compare"    = "Show the saved variants side by side and continue from one of them.",
-    "variant.delete"     = "Remove this variant."
+    "variant.delete"     = "Remove this variant.",
+    "app.done"           = "Close the app and return the plot to R: p <- graphdesignR(...) keeps it as a ggplot object.",
+    "app.done_png"       = "Close the app and return the plot as a PNG image at the preview size; save it with writeBin(as.vector(p), \"plot.png\")."
   )
 }
 
@@ -168,7 +172,7 @@
 }
 
 #' @noRd
-.more_options <- function(id, hint, ...) {
+.more_options <- function(id, hint, ..., title = "More options") {
   # Rare settings stay folded away; the grey hint says what is inside, so
   # nobody has to open it to find out.
   shiny::div(
@@ -176,9 +180,27 @@
     shiny::tags$button(type = "button", class = "gd-more-link", `data-bs-toggle` = "collapse",
                        `data-bs-target` = paste0("#", id), `aria-expanded` = "false",
                        `aria-controls` = id, shiny::span(class = "gd-more-arrow", "\u25b8"),
-                       "More options", shiny::span(class = "gd-hint", paste0(" \u00b7 ", hint))),
+                       title, shiny::span(class = "gd-hint ms-1", hint)),
     shiny::div(id = id, class = "collapse", shiny::div(class = "pt-2", ...))
   )
+}
+
+#' @noRd
+.segmented <- function(id, label, choices, selected = choices[[1]]) {
+  # Equal buttons in one frame, exactly one active: radio buttons underneath,
+  # so Shiny's own binding and updateRadioButtons() keep working.
+  shiny::div(class = "gd-seg", shiny::radioButtons(id, label, choices = choices, selected = selected,
+                                                   inline = TRUE, width = "100%"))
+}
+
+#' @noRd
+.tile_picker <- function(id, label, tiles, selected = NULL) {
+  # tiles: named list value -> tag content; two columns, the chosen tile
+  # framed in the primary colour. Radio buttons underneath as above.
+  shiny::div(class = "gd-tiles", shiny::radioButtons(
+    id, label, choiceNames = unname(tiles), choiceValues = names(tiles),
+    selected = if (!is.null(selected) && selected %in% names(tiles)) selected else character(0),
+    width = "100%"))
 }
 
 #' @noRd
@@ -206,6 +228,11 @@
   # Rounds to the step grid so repeated clicks never drift (0.1 + 0.2 issue),
   # then triggers change so Shiny's slider binding reports the new value.
   "
+  // Every select keeps its empty choice ((none), Automatic, Default font) in
+  // the list after another one was picked; selectize hides it by default.
+  // Dependencies load first in <head>, so Selectize exists here.
+  if (window.Selectize) Selectize.defaults.allowEmptyOption = true;
+
   function gdStep(id, dir) {
     var el = $(document.getElementById(id));
     var s = el.data('ionRangeSlider');
@@ -215,14 +242,6 @@
     v = parseFloat(Math.min(o.max, Math.max(o.min, v)).toFixed(10));
     s.update({from: v});
     el.trigger('change');
-  }
-
-  // Palette select: a colour strip before the name (selectize render hook);
-  // window.gdPal maps each choice value to its hex colours.
-  function gdSwatch(d, esc) {
-    var c = (window.gdPal || {})[d.value] || [];
-    var s = c.map(function(x) { return '<i style=\"background:' + x + '\"></i>'; }).join('');
-    return '<div>' + (s ? '<span class=\"gd-swatch\">' + s + '</span>' : '') + esc(d.label) + '</div>';
   }
 
   // Required-aesthetic badges: text (empty hides it via CSS) and red while
@@ -268,6 +287,31 @@
     $('#gd-geom-preview').hide();
   });
   $(document).on('change', '.gd-geom select', function() { $('#gd-geom-preview').hide(); });
+
+  // Column lists: the same kind of box with what the hovered column holds,
+  // only for columns that have a description. A list counts as a column
+  // list when it offers every column, so a dataset or theme option that
+  // shares a column's name gets no box. textContent: data may hold any
+  // text, it is never read as HTML.
+  var gdCols = {names: [], desc: {}};
+  $(function() {
+    Shiny.addCustomMessageHandler('gd-coldesc', function(m) { gdCols = m; });
+  });
+  $(document).on('mouseenter', '.selectize-dropdown .option', function() {
+    var v = $(this).attr('data-value'), p = $('#gd-col-desc');
+    var sel = $(this).closest('.selectize-control').siblings('select')[0];
+    var opts = sel && sel.selectize ? sel.selectize.options : {};
+    var isCols = [].concat(gdCols.names).every(function(n) { return opts.hasOwnProperty(n); });
+    if (!isCols || !gdCols.desc.hasOwnProperty(v)) {
+      p.hide();
+      return;
+    }
+    var r = this.getBoundingClientRect();
+    p.empty().append($('<b>').text(v), $('<div>').text(gdCols.desc[v]))
+     .css({left: r.right + 8, top: Math.min(r.top, window.innerHeight - 120)}).show();
+  });
+  $(document).on('mouseleave', '.selectize-dropdown', function() { $('#gd-col-desc').hide(); });
+  $(document).on('change', 'select', function() { $('#gd-col-desc').hide(); });
 
   "
 }

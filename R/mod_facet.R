@@ -18,7 +18,7 @@
   shiny::tagList(
     shiny::div(class = "gd-group", "Split into panels"),
     shiny::selectInput(ns("split"), .with_tip("Split by", "facet.var", gg = "facet_wrap / facet_grid"),
-                       choices = c("Don't split" = "", cols), selected = v$split),
+                       choices = c("(none)" = "", cols), selected = v$split),
     shiny::div(class = "gd-hint gd-under", "One small plot per value of a column."),
     shiny::conditionalPanel(
       "input.split != ''", ns = ns,
@@ -28,7 +28,7 @@
       shiny::conditionalPanel(
         "input.layout != 'wrap'", ns = ns,
         shiny::selectInput(ns("by2"), .with_tip("Also split by", "facet.by2"),
-                           choices = c("(nothing)" = "", cols), selected = v$by2)
+                           choices = c("(none)" = "", cols), selected = v$by2)
       ),
       shiny::selectInput(ns("scales"), .with_tip("Axes per panel", "facet.scales", gg = "scales"),
                          selected = v$scales,
@@ -61,8 +61,8 @@
       last <<- spec()$data_name
       cols <- names(datasets[[spec()$data_name]])
       v    <- .facet_inputs(spec()$facet)
-      shiny::updateSelectInput(session, "split", choices = c("Don't split" = "", cols), selected = v$split)
-      shiny::updateSelectInput(session, "by2", choices = c("(nothing)" = "", cols), selected = v$by2)
+      shiny::updateSelectInput(session, "split", choices = c("(none)" = "", cols), selected = v$split)
+      shiny::updateSelectInput(session, "by2", choices = c("(none)" = "", cols), selected = v$by2)
     })
   })
 }

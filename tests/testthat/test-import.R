@@ -161,5 +161,17 @@ test_that("ui starts from an imported spec", {
   spec$theme$base <- "theme_bw"
   html <- as.character(.build_app_ui(list(mtcars = mtcars), FALSE, spec))
   expect_match(html, 'value="Imported"', fixed = TRUE)
-  expect_match(html, '<option value="theme_bw" selected>', fixed = TRUE)
+  expect_match(html, 'value="theme_bw" checked', fixed = TRUE)
+})
+
+test_that("custom style elements come back as Custom rows", {
+  p <- ggplot2::ggplot(mtcars, ggplot2::aes(mpg, wt)) + ggplot2::geom_point() +
+    ggplot2::theme_minimal() +
+    ggplot2::theme(panel.border = ggplot2::element_rect(colour = "red", fill = NA, linewidth = 1),
+                   plot.margin = ggplot2::margin(9, 9, 9, 9))
+  spec <- .spec_from_ggplot(p)
+  expect_identical(spec$theme$base, "theme_minimal")
+  code <- .spec_to_code(spec)
+  expect_match(code, 'panel.border = element_rect(colour = "#ff0000", fill = NA, linewidth = 1)', fixed = TRUE)
+  expect_match(code, "plot.margin = margin(9, 9, 9, 9)", fixed = TRUE)
 })

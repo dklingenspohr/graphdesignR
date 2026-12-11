@@ -35,7 +35,8 @@
   mapping <- .drop_empty(mapping)
   if (length(mapping) == 0) return(character(0))
   # Mappings hold column names as strings; they become bare symbols in aes().
-  paste0("aes(", .fmt_args(lapply(mapping, \(col) as.name(col))), ")")
+  # NA is a layer opting out of a plot-wide mapping: aes(colour = NULL).
+  paste0("aes(", .fmt_args(lapply(mapping, \(col) if (is.na(col)) NULL else as.name(col))), ")")
 }
 
 #' @noRd
@@ -92,16 +93,20 @@
   # in step with the mapped column.
   out <- character(0)
   for (a in intersect(c("colour", "fill"), names(scales))) {
-    pal <- scales[[a]]$palette
-    if (is.null(pal)) next
-    kind <- sub(":.*", "", pal)
-    name <- sub(".*:", "", pal)
+    pal  <- scales[[a]]$palette
+    kind <- sub(":.*", "", .or_empty(pal))
+    name <- sub(".*:", "", .or_empty(pal))
     disc <- !isFALSE(scales[[a]]$discrete)
-    out  <- c(out, if (kind == "brewer") {
-      sprintf('scale_%s_%s(palette = "%s")', a, if (disc) "brewer" else "distiller", name)
+    # Legend entry names: a named vector, matched to the values by name.
+    labs <- if (disc && length(scales[[a]]$labels)) paste0("labels = ", deparse1(scales[[a]]$labels))
+    out  <- c(out, if (is.null(pal)) {
+      if (!is.null(labs)) sprintf("scale_%s_discrete(%s)", a, labs)
+    } else if (kind == "brewer") {
+      sprintf("scale_%s_%s(%s)", a, if (disc) "brewer" else "distiller",
+              paste(c(sprintf('palette = "%s"', name), labs), collapse = ", "))
     } else {
       sprintf("scale_%s_viridis_%s(%s)", a, if (disc) "d" else "c",
-              if (name == "viridis") "" else sprintf('option = "%s"', name))
+              paste(c(if (name != "viridis") sprintf('option = "%s"', name), labs), collapse = ", "))
     })
   }
   for (a in intersect(c("x", "y"), names(scales))) {
@@ -197,7 +202,11 @@
   # and never sees or modifies the user's global environment.
   env <- new.env(parent = asNamespace("ggplot2"))
   assign(data_name, data, envir = env)
-  eval(parse(text = code), envir = env)
+  p <- eval(parse(text = code), envir = env)
+  # The plot keeps its data in p$data; the binding would stay reachable as
+  # p$plot_env and count a second time in size estimates and saveRDS().
+  rm(list = data_name, envir = env)
+  p
 }
 
 # nolint end

@@ -79,6 +79,10 @@
     expr <- unclass(mapping[[a]])[[2]]
     if (a %in% .aes_names() && is.name(expr)) {
       out[[a]] <- as.character(expr)
+    } else if (a %in% .aes_names() && is.null(expr)) {
+      # aes(colour = NULL) in a layer: drops a column the plot maps
+      # ("Applies to", or "(none)" in a layer's column select).
+      out[[a]] <- NA_character_
     } else {
       skipped <- c(skipped, sprintf("aes(%s = %s)", a, deparse1(expr)))
     }
@@ -168,6 +172,14 @@
     out$args$panel.grid <- quote(element_blank())
     todo <- setdiff(todo, c("panel.grid.major", "panel.grid.minor"))
   }
+  # Elements of the Style > Custom table come in through its own rows, read
+  # from the complete theme so inherited values are filled in.
+  full <- if (isTRUE(attr(theme, "complete"))) theme else ref + theme
+  rows <- .custom_rows()
+  row_of <- function(n) {
+    hit <- Filter(function(r) r$el == n || (n == "axis.ticks.length" && r$id == "ticks"), rows)
+    if (length(hit)) hit[[1]]
+  }
   for (n in todo) {
     el <- theme[[n]]
     if (n == "legend.position" && is.character(el)) {
@@ -177,6 +189,14 @@
     } else if (n %in% c("panel.grid", "panel.grid.minor", "panel.background", "plot.background") &&
                .is_blank(el)) {
       out$args[[n]] <- quote(element_blank())
+    } else if (!is.null(row <- row_of(n)) && !n %in% names(by_el)) {
+      v <- tryCatch(.row_value(row, full), error = function(e) NULL)
+      if (is.null(v)) {
+        skipped <- c(skipped, paste0("theme(", n, ")"))
+      } else {
+        a <- .row_args(row, v$on, v$col, v$num)
+        out$args[names(a)] <- a
+      }
     } else if (n %in% names(by_el)) {
       st <- .import_text_style(el, ref[[n]], n)
       style[[by_el[[n]]]] <- st$style
@@ -229,17 +249,28 @@
     fn   <- if (is.call(call)) sub("^.*::", "", deparse1(call[[1]])) else ""
     args <- if (is.call(call)) as.list(call)[-1] else list()
     used <- character(0)
-    if (a %in% c("colour", "fill") && grepl("_(brewer|distiller|viridis_[dc])$", fn)) {
-      # brewer and viridis_d are the discrete forms, distiller and viridis_c
-      # the continuous ones. A palette given as a variable cannot be read.
-      kind <- if (grepl("viridis", fn)) "viridis" else "brewer"
-      arg  <- if (kind == "brewer") "palette" else "option"
-      name <- .or_default(args[[arg]], if (kind == "brewer") "Blues" else "D")
-      if (is.character(name) && name %in% names(viridis)) name <- viridis[[name]]
-      if (is.character(name) && name %in% .palettes()[[kind]]) {
-        out[[a]] <- list(palette = paste0(kind, ":", name), discrete = grepl("(brewer|_d)$", fn))
-        used <- arg
+    if (a %in% c("colour", "fill") && grepl("_(brewer|distiller|viridis_[dc]|discrete|hue)$", fn)) {
+      sc <- list()
+      if (grepl("_(brewer|distiller|viridis_[dc])$", fn)) {
+        # brewer and viridis_d are the discrete forms, distiller and viridis_c
+        # the continuous ones. A palette given as a variable cannot be read.
+        kind <- if (grepl("viridis", fn)) "viridis" else "brewer"
+        arg  <- if (kind == "brewer") "palette" else "option"
+        name <- .or_default(args[[arg]], if (kind == "brewer") "Blues" else "D")
+        if (is.character(name) && name %in% names(viridis)) name <- viridis[[name]]
+        if (is.character(name) && name %in% .palettes()[[kind]]) {
+          sc   <- list(palette = paste0(kind, ":", name), discrete = grepl("(brewer|_d)$", fn))
+          used <- arg
+        }
       }
+      # Legend entry names written as c(`4` = "4wd"); unnamed or computed
+      # labels cannot be matched to values and are reported instead.
+      labs <- tryCatch(eval(args$labels, baseenv()), error = function(e) NULL)
+      if (is.character(labs) && !is.null(names(labs))) {
+        sc$labels <- labs
+        used <- c(used, "labels")
+      }
+      if (length(sc)) out[[a]] <- sc
     } else if (a %in% c("x", "y") && inherits(s, "ScaleContinuousPosition")) {
       tr   <- s$get_transformation()$name
       sc   <- list(limits = if (is.numeric(s$limits)) as.numeric(s$limits),

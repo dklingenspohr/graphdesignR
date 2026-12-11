@@ -32,34 +32,39 @@ graphdesignR(p)
 ```
 
 The app opens in the RStudio viewer or your browser. Close the app window or
-press *Esc* in the console to return to R.
+press _Esc_ in the console to return to R.
 
 ## A tour of the app
 
-At the top of the sidebar, **Width / Height** set the size of the preview in
-pixels. With two or more layers, **Active layer** picks the layer you are
-working on: the Aesthetics tab and the layer settings change only that layer.
-Scales, theme, labels and facets always apply to the whole plot, as in
-'ggplot2'. Below are five tabs. Every control writes to the plot on the right and
-to the code below it; nothing else is hidden in the app.
+The sidebar has five menus, in the order people usually work. Every control
+writes to the plot on the right and to the code below it; nothing else is
+hidden in the app. Each control's tooltip names the 'ggplot2' function or
+argument it sets.
 
-| Tab | What you set there |
-|---|---|
-| **Layers** | Stack layers with any 'ggplot2' geom (common ones first, all others below), reorder or delete them, and set size, alpha, shape and other parameters. Below the layers: the legend, with titles, entry labels, position and direction (available once something creates a legend). |
-| **Aesthetics** | Map columns to x, y, colour, fill, size, shape and more; with several layers for the active layer only, which shows what it takes over from the plot. A star marks what the geom needs. Facets: wrap or grid, with shared or free axes. |
-| **Scales** | Colour and fill palettes (with previews), axis limits, log axes, custom breaks and coordinate system (flipped, polar). |
-| **Theme** | Base theme, text size, font family, grid lines and background colours. |
-| **Labels** | Title, subtitle, caption and axis titles, each with size, face, colour, font, alignment and angle; the same for tick labels. |
+| Menu        | What you set there                                                                                                                              |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Chart**   | One card per layer with any 'ggplot2' geom, its columns and parameters such as size, transparency and shape; reorder and delete layers; split into panels (facets). |
+| **Colours** | Colour by a column, palettes, size and shape by a column, and the legend: position, direction, titles and entry names.                          |
+| **Axes**    | One card per axis with title, range, log scale, tick marks, tick label angle and text style; swap the axes or make the plot round.              |
+| **Text**    | Title, subtitle and caption with size, face, colour and alignment; the size of all text.                                                        |
+| **Style**   | Presets (Minimal, Classic, Grey, Black & white, Light, Dark) and the one font for all text; under Custom, backgrounds, frame, grid lines, axis lines, tick marks, text colours, legend box and margin, each on top of the preset. |
 
 Above the plot:
 
-- **Undo / Redo** step back and forth through your changes.
+- **Undo / Redo** step back and forth through your changes. **Size** sets the
+  preview size in pixels.
 - **Save variant** keeps the current design (up to four). **Compare** shows
   all variants side by side; pick one to continue with it.
 
-Below the plot, **Code** shows the 'ggplot2' code for the current design.
-**Copy** puts it on the clipboard. The code only needs `library(ggplot2)` and
-your data to run.
+Below the plot, **Show Code** shows the 'ggplot2' code for the current design.
+The code only needs `library(ggplot2)` and your data to run.
+
+Press **Save and Exit as ggplot** (or close the window) and `graphdesignR()`
+returns the finished plot as a ggplot object: `p <- graphdesignR(mtcars)`
+keeps it. Forgot the `p <-`? The plot is printed, and `p <- .Last.value`
+right afterwards still keeps it. It holds only the columns it uses, so even a plot of a very large
+dataset stays small. **PNG** returns the plot as a PNG image at the preview
+size instead; save it with `writeBin(as.vector(p), "plot.png")`.
 
 ## Starting from an existing plot
 

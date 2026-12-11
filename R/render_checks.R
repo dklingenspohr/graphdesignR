@@ -19,7 +19,7 @@
     mapping <- spec$mapping
     layer_map <- .drop_empty(layer$mapping)
     mapping[names(layer_map)] <- layer_map
-    mapping <- .drop_empty(mapping)
+    mapping <- .drop_na(.drop_empty(mapping))
     cols    <- c(unlist(mapping, use.names = FALSE), .facet_vars(spec$facet))
     absent  <- setdiff(cols, names(data))
     if (length(absent)) {

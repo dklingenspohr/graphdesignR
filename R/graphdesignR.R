@@ -29,23 +29,25 @@
 #' }
 #'
 #' The generated code only needs \code{library(ggplot2)} and the data to run.
-#' Close the app window, or press Esc in the console, to return to R.
+#' Press \strong{Save and Exit as ggplot} (or \strong{PNG}) below the plot, or
+#' close the app window, to return to R with the finished plot. Press Esc in the console to quit without a result.
 #'
 #' @section The app:
-#' The sidebar sets the preview size and holds five tabs:
+#' The sidebar holds five menus in the order of work:
 #' \describe{
-#'   \item{Layers}{Any number of layers with any ggplot2 geom; reorder,
-#'      delete and set parameters such as size, alpha and shape. Below the
-#'      layers, the legend: titles, entry labels, position and direction.}
-#'   \item{Aesthetics}{Column mappings and facets (wrap or grid, shared or
-#'      free axes). With two or more layers, the mappings belong to the
-#'      layer chosen as active layer above the tabs.}
-#'   \item{Scales}{Colour and fill palettes, axis limits, log axes, breaks and
-#'      the coordinate system.}
-#'   \item{Theme}{Base theme, text size, font family, grid lines and
-#'      backgrounds.}
-#'   \item{Labels}{Title, subtitle, caption, axis titles and tick labels, each
-#'      with size, face, colour, font, alignment and angle.}
+#'   \item{Chart}{One card per layer with any ggplot2 geom, its columns and
+#'      parameters such as size, transparency and shape; reorder and delete
+#'      layers; split into panels (facets).}
+#'   \item{Colours}{Colour by a column, palettes, size and shape by a column,
+#'      and the legend: position, direction, titles and entry names.}
+#'   \item{Axes}{One card per axis with title, range, log scale, tick marks,
+#'      tick label angle and text style; swap the axes or make the plot round.}
+#'   \item{Text}{Title, subtitle and caption with size, face, colour and
+#'      alignment; the size of all text.}
+#'   \item{Style}{Presets (Minimal, Classic, Grey, Black & white, Light,
+#'      Dark) and the one font for all text; under Custom, backgrounds,
+#'      frame, grid lines, axis lines, tick marks, text colours, legend box
+#'      and margin on top of the preset.}
 #' }
 #' Above the plot, changes can be undone and redone, and up to four variants
 #' can be saved and compared side by side. Below the plot, the code can be
@@ -59,12 +61,19 @@
 #'
 #' @param x Data frame or ggplot object to start from, or \code{NULL} to
 #'    choose from example datasets inside the app. Default \code{NULL}.
-#' @return Called for its side effect of launching the app. Returns
-#'    \code{NULL} invisibly once the app is closed.
+#' @return The finished plot as a ggplot object once the app is
+#'    closed with Save and Exit or by closing its window; \code{NULL} if the
+#'    plot cannot be built. Assign it to keep it:
+#'    \code{p <- graphdesignR(mtcars)}. Called without assignment, the plot is
+#'    printed and stays available as \code{.Last.value} until the next
+#'    command: \code{p <- .Last.value}. To keep it small, its data holds only
+#'    the columns the plot uses. With Save and Exit as PNG, the PNG image at
+#'    the preview size (double pixel density) as raw bytes of class
+#'    \code{graphdesignR_png}; save it with \code{writeBin(as.vector(p), "plot.png")}.
 #' @examples
 #' if (interactive()) {
 #'   graphdesignR()
-#'   graphdesignR(mtcars)
+#'   p <- graphdesignR(mtcars)
 #'
 #'   library(ggplot2)
 #'   p <- ggplot(mtcars, aes(wt, mpg)) + geom_point() + theme_minimal()
@@ -78,16 +87,23 @@ graphdesignR <- function(x = NULL) {
     # caller's environment so the generated code stays runnable.
     data_name <- .find_data_name(x$data, parent.frame())
     spec      <- .spec_from_ggplot(x, data_name)
-    .run_app(structure(list(x$data), names = data_name), picker = FALSE, spec = spec)
-    return(invisible(NULL))
+    return(.returned(.run_app(structure(list(x$data), names = data_name), picker = FALSE, spec = spec)))
   }
   # The generated code must name the data the way the user does, which is only
   # possible when a plain object name was passed in.
   arg       <- substitute(x)
   data_name <- if (is.name(arg)) as.character(arg) else "data"
   datasets  <- if (is.null(x)) .example_datasets() else structure(list(x), names = data_name)
-  .run_app(datasets, picker = is.null(x))
-  invisible(NULL)
+  .returned(.run_app(datasets, picker = is.null(x)))
+}
+
+#' @noRd
+.returned <- function(p) {
+  # R cannot tell whether the call is assigned. So the result is visible
+  # (unassigned, the plot is drawn and can be exported from there) and a
+  # message says how to keep it: .Last.value holds it until the next command.
+  if (!is.null(p)) message("Plot returned. Not assigned? Run p <- .Last.value now to keep it.")
+  p
 }
 
 # ============================================================================ #
@@ -127,6 +143,53 @@ graphdesignR <- function(x = NULL) {
        mpg       = ggplot2::mpg,
        diamonds  = ggplot2::diamonds,
        economics = ggplot2::economics)
+}
+
+#' @noRd
+.column_descriptions <- function(data, data_name) {
+  # What a column holds, shown beside it in the column lists: the example
+  # datasets' help pages (shortened), else a label attribute as haven and
+  # labelled set it. Columns without either get no box.
+  ex  <- .example_descriptions()[[data_name]]
+  out <- if (!is.null(ex) && identical(data, .example_datasets()[[data_name]])) ex else list()
+  for (n in names(data)) {
+    lab <- attr(data[[n]], "label", exact = TRUE)
+    if (is.character(lab) && length(lab) == 1 && nzchar(lab)) out[[n]] <- lab
+  }
+  out
+}
+
+#' @noRd
+.example_descriptions <- function() {
+  list(
+    mtcars = list(
+      mpg = "Miles per (US) gallon", cyl = "Number of cylinders", disp = "Displacement (cubic inches)",
+      hp = "Gross horsepower", drat = "Rear axle ratio", wt = "Weight (1000 lbs)",
+      qsec = "Quarter mile time (seconds)", vs = "Engine: 0 = V-shaped, 1 = straight",
+      am = "Transmission: 0 = automatic, 1 = manual", gear = "Number of forward gears",
+      carb = "Number of carburetors"),
+    iris = list(
+      Sepal.Length = "Sepal length (cm)", Sepal.Width = "Sepal width (cm)",
+      Petal.Length = "Petal length (cm)", Petal.Width = "Petal width (cm)",
+      Species = "Iris species: setosa, versicolor or virginica"),
+    mpg = list(
+      manufacturer = "Manufacturer name", model = "Model name", displ = "Engine displacement (litres)",
+      year = "Year of manufacture", cyl = "Number of cylinders", trans = "Type of transmission",
+      drv = "Drive train: f = front-wheel, r = rear-wheel, 4 = four-wheel drive",
+      cty = "City miles per gallon", hwy = "Highway miles per gallon", fl = "Fuel type",
+      class = "Type of car"),
+    diamonds = list(
+      carat = "Weight of the diamond (carat)", cut = "Quality of the cut, from Fair to Ideal",
+      color = "Diamond colour, from D (best) to J (worst)",
+      clarity = "How clear the diamond is, from I1 (worst) to IF (best)",
+      depth = "Total depth percentage: z / mean(x, y)",
+      table = "Width of the top relative to the widest point", price = "Price (US dollars)",
+      x = "Length (mm)", y = "Width (mm)", z = "Depth (mm)"),
+    economics = list(
+      date = "Month of data collection", pce = "Personal consumption expenditures (billions of dollars)",
+      pop = "Total population (thousands)", psavert = "Personal savings rate",
+      uempmed = "Median duration of unemployment (weeks)", unemploy = "Number of unemployed (thousands)")
+  )
 }
 
 #' @noRd

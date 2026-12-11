@@ -1,0 +1,16 @@
+bibentry(
+  bibtype = "Manual",
+  key     = "graphdesignR",
+  title   = "{graphdesignR}: Interactive Graph designer for R",
+  author  = person("Dennis", "Klingenspohr",
+                   comment = c(ORCID = "0009-0000-7876-5634")),
+  year    = "2026",
+  version = meta$Version,
+  note    = "R package",
+  url     = "https://github.com/dklingenspohr/graphdesignR",
+  textVersion = paste0(
+    "Klingenspohr, D. (2026). graphdesignR: Interactive design of ggplot2 ",
+    "graphics (Version ", meta$Version, ") [R package]. ",
+    "https://github.com/dklingenspohr/graphdesignR"
+  )
+)

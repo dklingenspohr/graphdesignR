@@ -1,8 +1,15 @@
-devtools::load_all("D:/06 Coding Projects/01 R/graphdesignR")
-graphdesignR(penguins)        
+rm(list=ls())
+library(tidyverse)
 
-library(graphdesignR)
-library(ggplot2)
+devtools::load_all("D:/06 Coding Projects/01 R/graphdesignR")
+graphdesignR(penguins) 
+
+setwd("D:/01 Uni/01 Bachelor/Bachelor Sicherung - Laptop/Bachelorarbeit/05 Finale Daten")
+data = read_dta("./Datasets/GLES 2021.dta")
+p = graphdesignR(data)        
+
+save(p, file = "p.png")
+
 p <- ggplot(penguins, aes(bill_len, bill_dep, colour = species)) +
   geom_point(size = 3, alpha = 0.6) +
   labs(title = "Penguins") +
@@ -72,3 +79,14 @@ p=ggplot(data_merged %>%
 graphdesignR(p)   
 graphdesignR(data_merged)  
 print(p)
+
+
+
+# ==================== #
+# Test Großes Datenset #
+# ==================== #
+
+setwd("C:/Users/Dennis/Downloads/Datafile-subset")
+data = read_csv("Datafile-subset.csv")
+graphdesignR(data)  
+

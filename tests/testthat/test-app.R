@@ -51,8 +51,8 @@ test_that("changing aesthetics updates the code", {
 test_that("switching dataset resets mappings but keeps design choices", {
   shiny::testServer(.app_server(.example_datasets(), picker = TRUE), {
     session$flushReact()  # mimic the browser's initial input round
-    session$setInputs(dataset = "mtcars", `theme-base` = "theme_minimal",
-                      `labels-title` = "Kept")
+    session$setInputs(dataset = "mtcars", `style-preset` = "theme_minimal",
+                      `text-title` = "Kept")
     session$setInputs(dataset = "iris")
     session$elapse(301)
     expect_match(output$code, "ggplot(iris, aes(x = Sepal.Length, y = Sepal.Width))",
@@ -67,4 +67,20 @@ test_that("broken code becomes a validation message, not an error", {
   spec$mapping <- list(x = "mpg", y = "cyl")
   expect_error(.render_or_explain(spec, "ggplot(df) + geom_nope()", mtcars),
                class = "shiny.silent.error")
+})
+
+test_that("column descriptions come from the examples or label attributes", {
+  ex <- .example_datasets()
+  for (n in names(ex)) expect_setequal(names(.column_descriptions(ex[[n]], n)), names(ex[[n]]))
+  d <- data.frame(a = 1:2, b = 3:4)
+  attr(d$a, "label") <- "Age in years"
+  expect_identical(.column_descriptions(d, "d"), list(a = "Age in years"))
+  # A user's own data called mtcars does not get the example's texts.
+  expect_length(.column_descriptions(head(mtcars), "mtcars"), 0)
+})
+
+test_that("the returned plot is visible and the message tells how to keep it", {
+  expect_message(out <- withVisible(.returned(42)), "p <- .Last.value")
+  expect_true(out$visible)
+  expect_silent(.returned(NULL))
 })

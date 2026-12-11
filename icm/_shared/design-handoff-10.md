@@ -141,7 +141,7 @@ Jede Achse ist eine Aufklappkarte mit allem, was zu ihr gehört: Titel, Bereich,
    3. Checkbox „Logarithmic“ mit Hinweis „for values from 1 to 1,000,000“.
    4. Tick marks: Select „Automatic“ / „Custom…“ (Custom öffnet das heutige Breaks-Feld „Wert = Label“ pro Zeile).
    5. Tick labels: Select „Straight · 0°“, „Tilted · 45°“, „Vertical · 90°“.
-   6. „Text style · size, bold, colour“ (zugeklappt): Schrift-Werkzeugleiste wie heute in Labels für Achsentitel und Tick-Beschriftung.
+   6. ~~„Text style“ zugeklappt~~ – geändert 2026-12-11 (User): Schrift-Werkzeugleiste offen direkt über ihrem Feld, getrennt durch einen kleinen unsichtbaren Spacer (keine Linie), d. h. über dem Title-Feld und über der Zeile Tick labels (Regel in `decisions.md`).
 2. Karte „Y axis · vertical“ (zugeklappt), Zusammenfassung „Highway mpg · automatic range“. Gleicher Inhalt wie X.
 3. Abschnitt „Both axes“: Checkbox „Swap X and Y · bars lie flat“, Checkbox „Round (polar) · for pie-like charts“.
 
@@ -166,9 +166,9 @@ Das Menü Text enthält nur die Texte rund um den Plot und die Schrift für alle
 
 **Aufbau von oben nach unten**
 
-1. Labelzeilen wie heute (Komponente LabelRow): Title (aufgeklappt, mit Textfeld und Schrift-Werkzeugleiste: Größe −/+, B, I, Farbe, Ausrichtung, Schriftfamilie), Subtitle, Caption (zugeklappt).
-2. Abschnitt „Font for all text“:
-   1. Font: Select „Default font“ + installierte Schriften.
+1. Labelzeilen wie heute (Komponente LabelRow): Title (aufgeklappt, mit Schrift-Werkzeugleiste direkt über dem Textfeld, dazwischen kleiner unsichtbarer Spacer: Größe −/+, B, I, Farbe, Ausrichtung; ~~Schriftfamilie~~, Schrift nur in Style), Subtitle, Caption (zugeklappt).
+2. Abschnitt „Size of all text“ (~~Font for all text~~: Font steht einmalig in Menü 5 Style, User 2026-12-11):
+   1. ~~Font: Select „Default font“ + installierte Schriften.~~ → Menü 5.
    2. Size: Zahlenfeld 11 pt, Hinweis „all text grows with it“.
 3. Info-Box (#eef6fb): „Axis titles are under Axes, the legend title under Colours. A click on any text in the plot opens the right place.“
 
@@ -195,6 +195,7 @@ Segment-Schalter in voller Breite, Fläche #f1f3f5, Radius 8; aktiver Tab weiß 
 **Presets**
 
 - Hinweis: „Ready-made designs. Pick one; fine-tune it under Custom.“
+- Font: Select „Default font“ + sans/serif/mono, eintippbar; einmalig für alle Texte (`base_family`), gilt für Presets und Custom (User 2026-12-11).
 - Kachel-Auswahl 2 × 3, je Kachel 64 px hohe Mini-Vorschau (Hintergrund, Gitter, Rahmen des Themes, drei Farbpunkte) + Name.
 - Kacheln: Minimal, Classic, Grey (ggplot), Black & white, Light, Dark (= theme\_minimal, \_classic, \_grey, \_bw, \_light, \_dark).
 

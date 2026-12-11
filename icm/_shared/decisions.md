@@ -15,8 +15,8 @@
 - Nicht gewählt: Env-Auswahl, Datei-Upload.
 
 ## Ergebnis raus
-- Nur ggplot2-Code. Ausgabe über **Copy-Button** (Zwischenablage).
-- Nicht gewählt: Plot-Export, ggplot-Objekt zurückgeben, Theme-Export, Einfügen in Editor, Konsolen-Ausgabe.
+- ggplot2-Code über **Show Code** sichtbar. ~~**Save** in `globalenv()`~~ – geändert 2026-12-11 (User): CRAN verbietet Schreiben in den Workspace. **Save and Exit as ggplot / PNG** (zwei Knöpfe, User 2026-12-11; Fenster schließen = ggplot) beendet die App; PNG kommt als Rohbytes (Klasse `graphdesignR_png`, Vorschaugröße mit doppelter Pixeldichte, speichern mit `writeBin(as.vector(p), "plot.png")`; Klasse verhindert Byte-Ausgabe in der Konsole). Als ggplot gibt `graphdesignR()` den Plot sichtbar zurück (`p <- graphdesignR(mtcars)`); ohne Zuweisung wird er gezeichnet, Meldung nennt `p <- .Last.value` (User 2026-12-11: niemand soll seinen Plot verlieren). Der zurückgegebene Plot enthält nur die genutzten Spalten (User 2026-12-11: ESS 11,9 GB → 13 MB; kleiner als gerenderter gtable und weiter editierbar).
+- Nicht gewählt: Plot-Export, Theme-Export, Einfügen in Editor, Konsolen-Ausgabe.
 
 ## Laufzeit
 - Shiny-App (Browser/Viewer). Kein RStudio-Addin (2026-12-10 gestrichen, User: wird nicht genutzt).
@@ -32,8 +32,11 @@
 - Grundstock (Stages 01–05): 1 Layer, kuratierte Geoms, Aes, Labels, Theme-Basics, Code-Output, Copy, Import.
 
 ## UI / Verhalten
-- ~~Layout: Icon-Tabs links (Layers, Aes, Scales, Theme, Labels)~~ – geändert 2026-12-11 (User, Design-Handoff `design-handoff-10.md`): **fünf Menüs nach Arbeitsablauf** Chart · Colours · Axes · Text · Style. Sidebar Standard 25 % der Seite (ohne Mindestbreite, User 2026-12-11), Plot rechts, Code darunter. Alltagswörter in der UI, ggplot-Namen nur in Tooltip und Code. "Active layer" entfällt (Layer-Aufklappkarten). Width/Height in die Toolbar über dem Plot.
+- ~~Layout: Icon-Tabs links (Layers, Aes, Scales, Theme, Labels)~~ – geändert 2026-12-11 (User, Design-Handoff `design-handoff-10.md`): **fünf Menüs nach Arbeitsablauf** Chart, Colours, Axes, Text, Style. Sidebar Standard 25 % der Seite (ohne Mindestbreite, User 2026-12-11), Plot rechts, Code darunter. Alltagswörter in der UI, ggplot-Namen nur in Tooltip und Code. "Active layer" entfällt (Layer-Aufklappkarten). Width/Height in die Toolbar über dem Plot.
 - Umbau-Details (2026-12-11, User): Standard-Preset bleibt `theme_grey` (Code für neue Plots unverändert). "Colour by" nur auf Plot-Ebene + "Applies to"-Checkboxen; kein eigenes Colour by pro Layer. Tick-Beschriftung: 0°/45°/90° + "Custom…" mit freiem Winkel. Erzeugter Code bleibt für dieselbe Spec identisch.
+- Textstil-Optionen (Größe, fett, kursiv, Farbe, Ausrichtung) stehen **immer direkt über dem Feld, dessen Text sie formatieren**: Label, Werkzeugleiste, kleiner unsichtbarer Abstand (Spacer, keine Linie), Feld; der Spacer verhindert, dass Leiste und Feld sich überschneiden. Nie zugeklappt, nie unter dem Feld, nie gesammelt am Kartenende (User 2026-12-11). Gilt für alle Menüs (Axes, Colours, Text, Style). Ausrichtung (links/zentriert/rechts) wirkt nur im Plot, nie auf das Textfeld; das bleibt linksbündig (User 2026-12-11).
+- Schrift (Font) wird **einmal für alle Texte in Style** festgelegt (`theme(base_family)`); keine Schriftauswahl pro Text, nicht in Text, Axes oder Colours (User 2026-12-11).
+- Kein Mittelpunkt (`·`, `\u00b7`) als Trenner in UI-Texten, Code oder Doku (User 2026-12-11): Komma, Doppelpunkt oder Abstand nehmen.
 - Rendering: live, debounce ~300 ms.
 - Plot-Vorschau: Breite/Höhe einstellbar (damit Schriftgrößen realistisch).
 - Code-Generierung: **Spec → Code-String → eval**. Angezeigter Code ist exakt, was gerendert wird.

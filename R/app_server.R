@@ -58,12 +58,22 @@
 
     if (picker) .setup_dataset_handler(input, spec, datasets)
     .mod_layer_server("layer", spec, datasets, resync)
-    .mod_aes_server("aes", spec, datasets, resync)
+    .mod_colours_server("colours", spec, datasets, resync)
     .mod_facet_server("facet", spec, datasets)
-    .mod_scales_server("scales", spec, datasets)
-    .mod_theme_server("theme", spec)
-    .mod_labels_server("labels", spec, resync)
-    .mod_legend_server("legend", spec, resync)
+    .mod_axes_server("axes", spec, resync)
+    .mod_style_server("style", spec, resync)
+    .mod_text_server("text", spec, resync)
+
+    # Column descriptions for the hover box, sent again only when the
+    # dataset really changes (spec() changes on every edit).
+    last_desc <- NULL
+    shiny::observe({
+      n <- spec()$data_name
+      if (identical(n, last_desc)) return()
+      last_desc <<- n
+      session$sendCustomMessage("gd-coldesc", list(names = names(datasets[[n]]),
+                                                    desc  = .column_descriptions(datasets[[n]], n)))
+    })
 
     # Plot and code read the same debounced spec, so the preview never shows
     # a state the code panel does not, even mid-typing.
@@ -72,13 +82,31 @@
 
     output$code <- shiny::renderText(code())
     # The drawer starts collapsed; without this shiny would skip rendering the
-    # hidden output and the copy button would copy an empty string.
+    # hidden output and the drawer would open on an empty panel.
     shiny::outputOptions(output, "code", suspendWhenHidden = FALSE)
     output$plot <- shiny::renderPlot(
       .render_or_explain(spec_d(), code(), datasets[[spec_d()$data_name]]),
       width  = function() .clamp_px(input$plot_w, 700),
       height = function() .clamp_px(input$plot_h, 450)
     )
+
+    # Save and Exit (as ggplot or PNG), or closing the window, ends runApp()
+    # with the current plot as its value, so p <- graphdesignR() keeps it.
+    # CRAN policy: a package must not write into the user's workspace itself.
+    finish <- function(as_png) {
+      p <- .plot_from_spec(spec(), datasets)
+      if (is.null(p)) {
+        shiny::showNotification("The plot has an error; fix it first or close the window.", type = "error")
+        return()
+      }
+      if (as_png) p <- .plot_to_png(p, .clamp_px(input$plot_w, 700), .clamp_px(input$plot_h, 450))
+      shiny::stopApp(p)
+    }
+    shiny::observeEvent(input$done,     finish(FALSE))
+    shiny::observeEvent(input$done_png, finish(TRUE))
+    session$onSessionEnded(function() {
+      if (shiny::isRunning()) shiny::stopApp(.plot_from_spec(shiny::isolate(spec()), datasets))
+    })
 
     .setup_history(input, session, spec_d, restore, start)
     .setup_variants(input, output, spec, restore, datasets)
@@ -158,7 +186,7 @@
         shiny::div(class = "position-absolute top-0 end-0 m-1",
                    .icon_button(paste0("variant_del", k), shiny::icon("trash"), "variant.delete")),
         shiny::plotOutput(paste0("variant_plot", k), height = "300px"),
-        shiny::div(class = "text-center mt-2",
+        shiny::div(class = "d-flex justify-content-center mt-2",
                    shiny::actionButton(paste0("variant_load", k), "Continue with this",
                                        class = "btn-sm btn-primary"))
       ))
@@ -185,6 +213,63 @@
       if (length(v) == 1) shiny::removeModal()
     })
   })
+}
+
+#' @noRd
+.plot_from_spec <- function(spec, datasets) {
+  # The ggplot object graphdesignR() returns; NULL when the code fails.
+  # It keeps only the columns the plot uses: a ggplot carries its whole data,
+  # which for a survey with thousands of columns means gigabytes (User
+  # 2026-12-11: ESS 11.9 GB -> 13 MB). Smaller than the rendered gtable,
+  # and still a ggplot to edit. Should the trimmed plot fail to build, the
+  # full one is returned.
+  data <- datasets[[spec$data_name]]
+  p <- tryCatch(.eval_code(.spec_to_code(spec), data, spec$data_name), error = function(e) NULL)
+  if (is.null(p)) return(NULL)
+  trimmed <- p
+  trimmed$data <- data[, intersect(names(data), .used_columns(spec)), drop = FALSE]
+  # A test build only: its warnings (rows with NA dropped, ...) were already
+  # visible in the preview and would read like an error on exit.
+  ok <- tryCatch({ suppressWarnings(ggplot2::ggplot_build(trimmed)); TRUE }, error = function(e) FALSE)
+  if (ok) trimmed else p
+}
+
+#' @noRd
+.plot_to_png <- function(p, width, height) {
+  # The PNG file itself as raw bytes: no extra package. The class keeps the
+  # console from printing the bytes; writeBin() needs as.vector() to drop it. Preview size at double pixel density, so it looks like the
+  # preview but stays sharp.
+  f <- tempfile(fileext = ".png")
+  on.exit(unlink(f))
+  grDevices::png(f, width = width * 2, height = height * 2, res = 144)
+  suppressWarnings(print(p))
+  grDevices::dev.off()
+  structure(readBin(f, "raw", file.size(f)), class = "graphdesignR_png",
+            width = width * 2, height = height * 2)
+}
+
+#' Print a plot returned as PNG
+#'
+#' Shows what the PNG returned by \code{graphdesignR()} holds and how to save
+#' it, instead of printing its bytes.
+#'
+#' @param x Object of class \code{graphdesignR_png}.
+#' @param ... Ignored.
+#' @return \code{x}, invisibly.
+#' @export
+print.graphdesignR_png <- function(x, ...) {
+  cat(sprintf("PNG image, %d x %d px, %.0f KB.\nSave it with writeBin(as.vector(p), \"plot.png\"), p being this object.\n",
+              attr(x, "width"), attr(x, "height"), length(x) / 1024))
+  invisible(x)
+}
+
+#' @noRd
+.used_columns <- function(spec) {
+  # Spec mappings and facets hold plain column names (codegen backticks
+  # them), so the names themselves are the columns.
+  vals <- c(unlist(spec$mapping), unlist(lapply(spec$layers, `[[`, "mapping")),
+            unlist(spec$facet[c("var", "rows", "cols")]))
+  unique(vals[!is.na(vals) & nzchar(vals)])
 }
 
 #' @noRd

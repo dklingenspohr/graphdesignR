@@ -11,8 +11,15 @@ graphdesignR(x = NULL)
 choose from example datasets inside the app. Default \code{NULL}.}
 }
 \value{
-Called for its side effect of launching the app. Returns
-\code{NULL} invisibly once the app is closed.
+The finished plot as a ggplot object once the app is
+closed with Save and Exit or by closing its window; \code{NULL} if the
+plot cannot be built. Assign it to keep it:
+\code{p <- graphdesignR(mtcars)}. Called without assignment, the plot is
+printed and stays available as \code{.Last.value} until the next
+command: \code{p <- .Last.value}. To keep it small, its data holds only
+the columns the plot uses. With Save and Exit as PNG, the PNG image at
+the preview size (double pixel density) as raw bytes of class
+\code{graphdesignR_png}; save it with \code{writeBin(as.vector(p), "plot.png")}.
 }
 \description{
 Launch a Shiny app in which a ggplot2 graphic is built and styled with
@@ -34,24 +41,26 @@ imported.
 }
 
 The generated code only needs \code{library(ggplot2)} and the data to run.
-Close the app window, or press Esc in the console, to return to R.
+Press \strong{Save and Exit as ggplot} (or \strong{PNG}) below the plot, or
+close the app window, to return to R with the finished plot. Press Esc in the console to quit without a result.
 }
 \section{The app}{
 
-The sidebar sets the preview size and holds five tabs:
+The sidebar holds five menus in the order of work:
 \describe{
-\item{Layers}{Any number of layers with any ggplot2 geom; reorder,
-delete and set parameters such as size, alpha and shape. Below the
-layers, the legend: titles, entry labels, position and direction.}
-\item{Aesthetics}{Column mappings and facets (wrap or grid, shared or
-free axes). With two or more layers, the mappings belong to the
-layer chosen as active layer above the tabs.}
-\item{Scales}{Colour and fill palettes, axis limits, log axes, breaks and
-the coordinate system.}
-\item{Theme}{Base theme, text size, font family, grid lines and
-backgrounds.}
-\item{Labels}{Title, subtitle, caption, axis titles and tick labels, each
-with size, face, colour, font, alignment and angle.}
+\item{Chart}{One card per layer with any ggplot2 geom, its columns and
+parameters such as size, transparency and shape; reorder and delete
+layers; split into panels (facets).}
+\item{Colours}{Colour by a column, palettes, size and shape by a column,
+and the legend: position, direction, titles and entry names.}
+\item{Axes}{One card per axis with title, range, log scale, tick marks,
+tick label angle and text style; swap the axes or make the plot round.}
+\item{Text}{Title, subtitle and caption with size, face, colour and
+alignment; the size of all text.}
+\item{Style}{Presets (Minimal, Classic, Grey, Black & white, Light,
+Dark) and the one font for all text; under Custom, backgrounds,
+frame, grid lines, axis lines, tick marks, text colours, legend box
+and margin on top of the preset.}
 }
 Above the plot, changes can be undone and redone, and up to four variants
 can be saved and compared side by side. Below the plot, the code can be
@@ -69,7 +78,7 @@ They are listed in a warning when the app starts.
 \examples{
 if (interactive()) {
   graphdesignR()
-  graphdesignR(mtcars)
+  p <- graphdesignR(mtcars)
 
   library(ggplot2)
   p <- ggplot(mtcars, aes(wt, mpg)) + geom_point() + theme_minimal()

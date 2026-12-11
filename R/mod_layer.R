@@ -155,7 +155,7 @@
             sent[[sid]] <- ch
           } else if (!identical(sent[[sid]], ch)) {
             shiny::updateSelectInput(session, paste0("a", i, "_", a), choices = ch,
-                                     selected = .or_empty(s$layers[[i]]$mapping[[a]]))
+                                     selected = .column_value(s$layers[[i]]$mapping[[a]]))
             sent[[sid]] <- ch
           }
         }
@@ -202,7 +202,7 @@
                     st$badge[[a]])
       ),
       shiny::selectInput(sid, NULL, choices = choices, width = "100%",
-                         selected = .or_empty(if (i == 1) st$map[[a]] else layer$mapping[[a]]))
+                         selected = .column_value(if (i == 1) st$map[[a]] else layer$mapping[[a]]))
     )
   }
 
@@ -294,6 +294,7 @@
   own   <- .drop_empty(layer$mapping)
   eff   <- plot
   eff[names(own)] <- own
+  eff   <- .drop_na(eff)  # "(none)" in a layer: unmapped, whatever the plot maps
   need  <- .aes_need(.geom_info(layer$geom)$aes, names(eff))
   badge <- lapply(stats::setNames(nm = .card_aes()), function(a) {
     o <- need[[a]]$others
@@ -312,7 +313,7 @@
   if (i > 1 && !length(own)) {
     return(if (all(c("x", "y") %in% main)) "same X and Y as layer 1" else "same columns as layer 1")
   }
-  m <- .layer_state(s, i)$map
+  m <- .drop_na(.layer_state(s, i)$map)
   m <- m[intersect(main, names(m))]
   if (!length(m)) return("no columns chosen yet")
   paste(.aes_title(names(m)), unlist(m), collapse = ", ")
@@ -321,8 +322,9 @@
 #' @noRd
 .set_layer_aes <- function(s, i, a, v) {
   # Layer 1 writes the plot's mapping (and drops its own override), so the
-  # other layers follow it; layer 2+ write their own, "" = inherit.
-  v <- if (!identical(v, "")) v
+  # other layers follow it; layer 2+ write their own, "" = inherit,
+  # "(none)" = NA, which drops the plot's column in this layer.
+  v <- if (identical(v, .no_column())) NA_character_ else if (!identical(v, "")) v
   if (i == 1) {
     if (identical(v, .or_default(s$layers[[1]]$mapping[[a]], s$mapping[[a]]))) return(NULL)
     s$mapping[[a]] <- v
@@ -356,7 +358,8 @@
   # A single layer is edited through the plot's mapping, so the last one's
   # own columns move there instead of silently overriding it.
   if (length(s$layers) == 1) {
-    m <- .drop_empty(s$layers[[1]]$mapping)
+    # An "Applies to" opt-out (NA) means nothing once the layer is alone.
+    m <- .drop_na(.drop_empty(s$layers[[1]]$mapping))
     s$mapping[names(m)] <- m
     s$layers[[1]]$mapping <- list()
   }
@@ -377,7 +380,7 @@
 
 #' @noRd
 .aes_title <- function(a) {
-  titles <- c(x = "X", y = "Y", group = "Group by", label = "Text from column",
+  titles <- c(x = "X-Axis", y = "Y-Axis", group = "Group by", label = "Text from column",
               ymin = "Y from", ymax = "Y to", xmin = "X from", xmax = "X to",
               xend = "X end", yend = "Y end", z = "Height", sample = "Values",
               angle = "Angle", radius = "Length", colour = "Colour by", fill = "Fill by",
