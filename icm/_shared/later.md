@@ -26,3 +26,8 @@ Nicht umsetzen ohne User-OK. Neues unten anhängen.
 - [ ] Zoom per `coord_cartesian(xlim, ylim)` (ohne Daten zu verwerfen)
 - [ ] Labels diskreter Achsen umbenennen (`scale_x_discrete(labels = c(GER = "Germany"))`)
 - [ ] Daten-Ausdruck vor `ggplot()` (Spec `data_expr`, Freitext z.B. `subset(...)`), da ggplot gefilterte Pipe-Daten ohne Code speichert
+- [ ] ggplot2-Warnungen in der App zeigen (boxplot/violin "forgot group?", raster auf Nicht-Gitter, col-Überlappung) – aus 09b
+- [ ] y nach Wechsel bar/histogram/density → point automatisch zurücksetzen – aus 09b
+- [ ] Default-Mapping bevorzugt Datumsspalte für x (economics, txhousing) – aus 09b
+- [ ] bin_2d `bins`/`binwidth`-Controls (Default NULL wird vom generischen Builder übersprungen) – aus 09b
+- [ ] xintercept/yintercept auch als Aes aus Spalten (jetzt nur Zahlenfeld) – aus 09b

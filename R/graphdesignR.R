@@ -35,11 +35,11 @@
 #' The sidebar sets the preview size and holds five tabs:
 #' \describe{
 #'   \item{Layers}{Any number of layers with any ggplot2 geom; reorder,
-#'      delete, set parameters such as size, alpha and shape, and map columns
-#'      per layer. Below the layers, the legend: titles, entry labels,
-#'      position and direction.}
-#'   \item{Aesthetics}{Column mappings for the whole plot and facets (wrap or
-#'      grid, shared or free axes).}
+#'      delete and set parameters such as size, alpha and shape. Below the
+#'      layers, the legend: titles, entry labels, position and direction.}
+#'   \item{Aesthetics}{Column mappings and facets (wrap or grid, shared or
+#'      free axes). With two or more layers, the mappings belong to the
+#'      layer chosen as active layer above the tabs.}
 #'   \item{Scales}{Colour and fill palettes, axis limits, log axes, breaks and
 #'      the coordinate system.}
 #'   \item{Theme}{Base theme, text size, font family, grid lines and

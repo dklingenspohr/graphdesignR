@@ -15,8 +15,9 @@
   secs <- .section_contents(spec, datasets[[spec$data_name]])
   bslib::page_sidebar(
     title   = "graphdesignR",
-    # 25% of the window; the css raises it to the 300px the five tabs need
-    # (validateCssUnit rejects max() here).
+    # 25% of the window at start; .app_js() raises it once to the 300px the
+    # five tabs need (validateCssUnit rejects max() here). After that the
+    # user drags it, so nothing may pin the width.
     sidebar = bslib::sidebar(
       width = "25vw",
       if (picker) shiny::selectInput("dataset", .with_tip("Dataset", "dataset"),
@@ -27,6 +28,16 @@
         class = "d-flex gap-2",
         shiny::numericInput("plot_w", "Width (px)",  value = 700, min = 100, max = 3000, step = 50),
         shiny::numericInput("plot_h", "Height (px)", value = 450, min = 100, max = 3000, step = 50)
+      ),
+      # Shown from two layers on; the server keeps choices and visibility in
+      # step with the layer stack.
+      shiny::div(
+        id = "gd-active-layer", class = if (length(spec$layers) < 2) "d-none",
+        shiny::selectInput("active_layer", .with_tip("Active layer", "layer.active"),
+                           choices = .layer_choices(spec)),
+        shiny::div(class = "gd-tab-sub",
+                   "Aesthetics and layer settings apply to this layer. Scales, theme, labels",
+                   "and facets always apply to the whole plot.")
       ),
       bslib::navset_underline(
         id = "sections",
@@ -52,7 +63,7 @@
   # Built from a spec at start and again after undo or loading a variant;
   # the layer stack rebuilds itself and is not listed here.
   list(
-    Aesthetics = shiny::tagList(.mod_aes_ui("aes", data, spec$mapping, spec$layers[[1]]$geom),
+    Aesthetics = shiny::tagList(.mod_aes_ui("aes", data, spec),
                                 .mod_facet_ui("facet", data, spec$facet)),
     Scales     = .mod_scales_ui("scales", spec$scales, spec$coord),
     Theme      = .mod_theme_ui("theme", spec$theme),
@@ -197,6 +208,15 @@
   .gd-lab-grid > .gd-lab-key { font-size: 0.85rem; color: var(--bs-secondary-color); }
   .gd-lab-grid > div { display: flex; align-items: center; gap: 0.25rem; }
   .gd-lab-grid .form-group { margin-bottom: 0; width: 100%; }
+  /* legend cards while nothing creates a legend: visible but inert */
+  .gd-disabled { opacity: 0.45; pointer-events: none; }
+  /* the active layer's card, marked by a bar on its left edge */
+  .gd-lab.gd-active { border-left: 3px solid var(--bs-primary); padding-left: 0.6rem; }
+  .gd-disabled .collapse { display: none; }
+  /* label style toolbar: groups of icon buttons split by thin lines */
+  .gd-toolbar { display: flex; align-items: center; gap: 0.15rem; margin-top: 0.5rem; }
+  .gd-toolbar .form-group { margin-bottom: 0; width: 100%; }
+  .gd-sep { width: 1px; align-self: stretch; margin: 0.2rem 0.35rem; background: var(--bs-border-color); }
   .gd-lab:has(.collapse.show) .gd-lab-preview,
   .gd-lab:has(.collapsing) .gd-lab-preview { display: none; }
   .gd-min0 { min-width: 0; }
@@ -230,7 +250,8 @@
   .gd-dot::-moz-color-swatch { border: 0; border-radius: 50%; }
 
   @media (min-width: 576px) {
-    .bslib-sidebar-layout { --_sidebar-width: max(300px, 25vw) !important; }
+    /* drag handle just right of the sidebar border, not on its scrollbar */
+    .bslib-sidebar-layout > .bslib-sidebar-resize-handle { left: 0 !important; }
     /* .sidebar is bslib's scroll container: ending it above the toggle keeps
        panels and scrollbar from running behind the button */
     .bslib-sidebar-layout > .sidebar {

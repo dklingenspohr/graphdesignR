@@ -63,6 +63,20 @@ test_that("ggplot2 errors become hints", {
                "type does not fit", fixed = TRUE)
   expect_match(.explain_error(gg_error(gg(mtcars, a(nope, mpg)) + ggplot2::geom_point())),
                "'nope' was not found", fixed = TRUE)
+  # ggplot2 wraps this message across lines; the hint must keep it whole.
+  expect_match(.explain_error(gg_error(gg(mtcars, a(mpg, cyl)) + ggplot2::geom_errorbar())),
+               "needs ymin and ymax or xmin and xmax.", fixed = TRUE)
+  expect_match(.explain_error(gg_error(gg(mtcars, a(mpg, cyl)) + ggplot2::geom_rect())),
+               "needs two of xmin, xmax, x, or width", fixed = TRUE)
+  expect_match(.explain_error("there is no package called 'hexbin'"),
+               'install.packages("hexbin")', fixed = TRUE)
+})
+
+test_that("an aesthetic dropped by the stat is not reported as unset", {
+  p <- ggplot2::ggplot(mtcars, ggplot2::aes(mpg, wt)) + ggplot2::geom_dotplot()
+  err <- suppressWarnings(suppressMessages(gg_error(p)))
+  expect_match(.explain_error(err, mapped = c("x", "y")), "'y' is set, but this layer drops it", fixed = TRUE)
+  expect_match(.explain_error(err), "this geom needs y", fixed = TRUE)
 })
 
 test_that("unknown errors keep ggplot2's text without colour codes", {

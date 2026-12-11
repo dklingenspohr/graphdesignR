@@ -37,13 +37,16 @@ press *Esc* in the console to return to R.
 ## A tour of the app
 
 At the top of the sidebar, **Width / Height** set the size of the preview in
-pixels. Below them are five tabs. Every control writes to the plot on the right and
+pixels. With two or more layers, **Active layer** picks the layer you are
+working on: the Aesthetics tab and the layer settings change only that layer.
+Scales, theme, labels and facets always apply to the whole plot, as in
+'ggplot2'. Below are five tabs. Every control writes to the plot on the right and
 to the code below it; nothing else is hidden in the app.
 
 | Tab | What you set there |
 |---|---|
-| **Layers** | Stack layers with any 'ggplot2' geom (common ones first, all others below), reorder or delete them, set size, alpha, shape and other parameters, and map columns per layer. Below the layers: the legend, with titles, entry labels, position and direction. |
-| **Aesthetics** | Map columns to x, y, colour, fill, size, shape and more for the whole plot; a star marks what the current geoms need. Facets: wrap or grid, with shared or free axes. |
+| **Layers** | Stack layers with any 'ggplot2' geom (common ones first, all others below), reorder or delete them, and set size, alpha, shape and other parameters. Below the layers: the legend, with titles, entry labels, position and direction (available once something creates a legend). |
+| **Aesthetics** | Map columns to x, y, colour, fill, size, shape and more; with several layers for the active layer only, which shows what it takes over from the plot. A star marks what the geom needs. Facets: wrap or grid, with shared or free axes. |
 | **Scales** | Colour and fill palettes (with previews), axis limits, log axes, custom breaks and coordinate system (flipped, polar). |
 | **Theme** | Base theme, text size, font family, grid lines and background colours. |
 | **Labels** | Title, subtitle, caption and axis titles, each with size, face, colour, font, alignment and angle; the same for tick labels. |

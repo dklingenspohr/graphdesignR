@@ -5,7 +5,7 @@
 # ============================================================================ #
 # Layer Module                                                                 #
 # ---------------------------------------------------------------------------- #
-# writes spec$layers: add, remove, reorder, geom, params and layer aes         #
+# writes spec$layers: add, remove, reorder, geom and params                   #
 # ============================================================================ #
 
 #' @noRd
@@ -24,7 +24,7 @@
 }
 
 #' @noRd
-.mod_layer_server <- function(id, spec, datasets, resync = function() 0L) {
+.mod_layer_server <- function(id, spec, datasets, resync = function() 0L, active = function() 1L) {
   shiny::moduleServer(id, function(input, output, session) {
     # Layer cards are rebuilt only when the stack's shape changes (count,
     # geoms, data); a rebuild on every param change would reset the slider
@@ -37,20 +37,23 @@
       open(i)
       stack(shiny::isolate(stack()) + 1L)
     }
+    # Switching the active layer marks and opens its card, so the stack
+    # always shows which layer the other tabs are working on.
     shiny::observe({
       s   <- spec()
       key <- list(geoms = vapply(s$layers, `[[`, character(1), "geom"), data = s$data_name,
-                  stack = stack(), resync = resync())
+                  stack = stack(), resync = resync(), active = active())
+      if (!identical(key$active, shiny::isolate(shape())$active)) open(key$active)
       if (!identical(key, shiny::isolate(shape()))) shape(key)
     })
 
     output$layers <- shiny::renderUI({
       shiny::req(shape())
-      s    <- shiny::isolate(spec())
-      data <- datasets[[s$data_name]]
-      n    <- length(s$layers)
+      s <- shiny::isolate(spec())
+      n <- length(s$layers)
       lapply(seq_len(n), function(i) {
-        .layer_card(session$ns, i, n, s$layers[[i]], data, identical(shiny::isolate(open()), i))
+        .layer_card(session$ns, i, n, s$layers[[i]], identical(shiny::isolate(open()), i),
+                    active = n > 1 && identical(shape()$active, i))
       })
     })
 
@@ -83,26 +86,29 @@
           # (bins means nothing to a point layer) and stale ones break code.
           new <- .new_layer(v)
           new$mapping <- s$layers[[i]]$mapping
+          # Extra aesthetics (ymin, xend, ...) the new geom does not need
+          # leave with the old one instead of lingering in the code.
+          gone <- setdiff(.geom_info(s$layers[[i]]$geom)$extra, .geom_info(v)$extra)
+          for (a in gone) new$mapping[[a]] <- NULL
           s$layers[[i]] <- new
+          if (length(s$layers) == 1) for (a in gone) s$mapping[[a]] <- NULL
           # Dropping a global aesthetic is only safe when no other layer uses it.
           if (length(s$layers) == 1) for (a in .geom_info(v)$drop) s$mapping[[a]] <- NULL
           open(i)
           s
         }))
-        for (a in .aes_names()) local({
-          a <- a
-          watch(paste0("a", i, "_", a), function(v) edit(i, function(s) {
-            # [[<- NULL removes the entry: a NULL left in the layer mapping
-            # would override the plot's own aesthetic with nothing.
-            s$layers[[i]]$mapping[[a]] <- if (!identical(v, "")) v
-            s
-          }))
-        })
         watch(paste0("up", i),   function(v) edit(i, function(s) .move_layer(s, i, i - 1L, restack)))
         watch(paste0("down", i), function(v) edit(i, function(s) .move_layer(s, i, i + 1L, restack)))
         watch(paste0("del", i),  function(v) edit(i, function(s) {
           if (length(s$layers) == 1) return(NULL)
           s$layers <- s$layers[-i]
+          # A single layer is edited through the plot's mapping, so the last
+          # one's own columns move there instead of silently overriding it.
+          if (length(s$layers) == 1) {
+            m <- .drop_empty(s$layers[[1]]$mapping)
+            s$mapping[names(m)] <- m
+            s$layers[[1]]$mapping <- list()
+          }
           restack(max(1L, i - 1L))
           s
         }))
@@ -137,15 +143,16 @@
 # ============================================================================ #
 
 #' @noRd
-.layer_card <- function(ns, i, n, layer, data, open) {
+.layer_card <- function(ns, i, n, layer, open, active = FALSE) {
   id   <- function(x) ns(paste0(x, i))
   body <- id("body")
   info <- .geom_info(layer$geom)
   ctls <- info$params
   shiny::div(
-    class = "gd-lab",
+    class = paste("gd-lab", if (active) "gd-active"),
+    # Icons on the name's line, summary below: the same header as a label row.
     shiny::div(
-      class = "d-flex align-items-center gap-1",
+      class = "d-flex align-items-start gap-1",
       shiny::div(class = "flex-grow-1 gd-min0",
                  shiny::div(class = "gd-lab-cap", paste("Layer", i)),
                  shiny::div(class = "gd-lab-preview", info$label)),
@@ -167,18 +174,7 @@
         value <- layer$params[[p]]
         .build_ctl_input(ns(.param_id(i, layer$geom, p)), p, ctls[[p]],
                          value = if (is.null(value)) ctls[[p]]$default else value)
-      }),
-      # Layer aesthetics override the plot's for this layer only, e.g. a text
-      # layer that labels points with another column.
-      shiny::tags$details(
-        open = if (length(layer$mapping)) NA,
-        shiny::tags$summary(.with_tip("Layer aesthetics", "layer.aes")),
-        lapply(.aes_names(), function(a) {
-          shiny::selectInput(ns(paste0("a", i, "_", a)), a,
-                             choices = c("(from plot)" = "", names(data)),
-                             selected = .or_empty(layer$mapping[[a]]))
-        })
-      )
+      })
     )
   )
 }

@@ -13,6 +13,7 @@ Paketgerüst → Spec/Code-Kern → App-Hülle → Controls → Import → Ausba
 | `07_layers-generic` | Mehrere Layer + alle Geoms (Hybrid generisch) | Script + User |
 | `08_undo-snapshots` | Undo/Redo + Varianten-Snapshots vergleichen | Script + User |
 | `09_addin-docs` | roxygen-Doku, README, Beispiele (Addin gestrichen) | Script |
+| `09b_geom-coverage` | 15 nicht nutzbare Geoms freischalten (Zusatz-Aes, Referenzlinien, Hinweis-Fix) | Script + User |
 | `10_cran-check` | `R CMD check --as-cran` 0/0/0, Release v0.1.0 vorbereiten | Script + User |
 
 Spätere Releases: `10_cran-check` erneut durchlaufen.

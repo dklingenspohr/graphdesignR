@@ -90,6 +90,16 @@
   # (errorbarh) or aliases of another name (bin2d, density2d).
   skip <- c(names(.geom_catalog()), "blank", "map", "sf", "sf_label", "sf_text", "function",
             "errorbarh", "bin2d", "density2d", "density2d_filled")
+  # Reference lines take their position as a number; ggplot2 gives these
+  # arguments no default, so they would get no control. NA = empty field.
+  refs  <- list(hline = list(yintercept = .ctl_numeric(NA)),
+                vline = list(xintercept = .ctl_numeric(NA)),
+                abline = list(intercept = .ctl_numeric(NA), slope = .ctl_numeric(NA)))
+  enums <- list(direction = c("hv", "vh", "mid"), binaxis = c("x", "y"),
+                stackdir = c("up", "down", "center", "centerwhole"),
+                method = c("dotdensity", "histodot"), contour_var = c("density", "ndensity", "count"),
+                outline.type = c("both", "upper", "lower", "full"), rule = c("evenodd", "winding"),
+                size.unit = c("mm", "pt", "cm", "in", "pc"))
   ns    <- asNamespace("ggplot2")
   geoms <- setdiff(sub("^geom_", "", grep("^geom_", getNamespaceExports("ggplot2"), value = TRUE)), skip)
   out   <- list()
@@ -110,12 +120,23 @@
     for (p in names(f)) {
       v <- f[[p]]
       if (!is.atomic(v) || length(v) != 1 || is.na(v)) next
-      params[[p]] <- if (is.logical(v)) .ctl_check(v) else if (is.numeric(v)) .ctl_numeric(v) else .ctl_text(v)
+      # A text default among known choices gets a select, so a typo cannot
+      # reach ggplot2 (quantile's method "rq" is not a smoothing method and
+      # stays free text).
+      params[[p]] <- if (is.logical(v)) .ctl_check(v) else if (is.numeric(v)) .ctl_numeric(v)
+                     else if (v %in% enums[[p]]) .ctl_select(v, enums[[p]]) else .ctl_text(v)
     }
+    params <- c(refs[[g]], params)
     if ("alpha" %in% names(l$geom$default_aes)) params$alpha <- .ctl_num(1, 0, 1, 0.05)
+    # Aesthetics beyond x and y the geom or its stat cannot draw without
+    # (ymin|xmin means either); the Aesthetics tab shows a select for each.
+    req   <- unlist(strsplit(c(l$geom$required_aes, l$stat$required_aes), "|", fixed = TRUE))
+    extra <- intersect(.aes_extra(), req)
     label <- gsub("_", " ", g)
     out[[g]] <- list(label = paste0(toupper(substr(label, 1, 1)), substring(label, 2)),
-                     aes = character(0), params = params, generic = TRUE)
+                     aes = character(0), extra = extra, params = params, generic = TRUE,
+                     # A sample replaces x and y (qq), as counts replace y in a bar.
+                     drop = if ("sample" %in% extra) c("x", "y"))
   }
   .gd_cache$generic <- out
   out

@@ -17,7 +17,8 @@
                        choices = cols, selected = .or_empty(facet[[field]]))
   }
   shiny::tagList(
-    shiny::div(class = "gd-group", "Facets"),
+    # Facets split the whole plot, whichever layer is chosen above.
+    shiny::div(class = "gd-group", "Facets \u00b7 all layers"),
     shiny::selectInput(ns("type"), .with_tip("Panels", "facet.type"), selected = facet$type,
                        choices = c("None" = "none", "Wrap (one column)" = "wrap",
                                    "Grid (rows and columns)" = "grid")),

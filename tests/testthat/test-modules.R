@@ -52,16 +52,16 @@ test_that("layer module switches geom and stores changed params only", {
   })
 })
 
-test_that("layer module adds, reorders, overrides aes and deletes layers", {
+test_that("layer module adds, reorders and deletes layers", {
   spec <- shiny::reactiveVal(.init_spec("mtcars", mtcars))
   shiny::testServer(.mod_layer_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
     session$flushReact()
     session$setInputs(g1 = "boxplot")
     session$setInputs(add = 1)
     session$setInputs(g2 = "jitter")
-    session$setInputs(p2_jitter_width = 0.2, a2_colour = "gear")
+    session$setInputs(p2_jitter_width = 0.2)
     expect_identical(vapply(spec()$layers, `[[`, "", "geom"), c("boxplot", "jitter"))
-    expect_match(.spec_to_code(spec()), "geom_jitter(aes(colour = gear), width = 0.2)", fixed = TRUE)
+    expect_match(.spec_to_code(spec()), "geom_jitter(width = 0.2)", fixed = TRUE)
     session$setInputs(up2 = 1)
     expect_identical(vapply(spec()$layers, `[[`, "", "geom"), c("jitter", "boxplot"))
     session$setInputs(del1 = 1)
@@ -78,9 +78,63 @@ test_that("every generic geom builds parseable code", {
     expect_s3_class(.eval_code(code, mtcars, "mtcars"), "ggplot")
   }
   # Generic controls come from the geom's own defaults.
-  expect_identical(.generic_geoms()$step$params$direction, .ctl_text("hv"))
+  expect_identical(.generic_geoms()$step$params$direction, .ctl_select("hv", c("hv", "vh", "mid")))
+  expect_identical(.generic_geoms()$dotplot$params$binaxis$type, "select")
   expect_identical(.ctl_value(.ctl_numeric(1), NA), NULL)
   expect_identical(.ctl_value(.ctl_text("hv"), ""), NULL)
+})
+
+test_that("geoms needing extra aesthetics render once those are mapped", {
+  # One frame with every column the extra aesthetics need; z on a full grid.
+  df <- expand.grid(a = 1:6, b = 1:6)
+  df <- transform(df, lo = b - 1, hi = b + 1, ae = a + 1, be = b + 1, z = sin(a) * cos(b),
+                  ang = a / 3, rad = 0.5)
+  maps <- list(
+    contour = list(z = "z"), contour_filled = list(z = "z"),
+    crossbar = list(ymin = "lo", ymax = "hi"), errorbar = list(ymin = "lo", ymax = "hi"),
+    linerange = list(ymin = "lo", ymax = "hi"), pointrange = list(ymin = "lo", ymax = "hi"),
+    ribbon = list(ymin = "lo", ymax = "hi"), rect = list(xmin = "a", xmax = "ae", ymin = "b", ymax = "be"),
+    segment = list(xend = "ae", yend = "be"), curve = list(xend = "ae", yend = "be"),
+    spoke = list(angle = "ang", radius = "rad"), qq = list(sample = "b"), qq_line = list(sample = "b")
+  )
+  for (g in names(maps)) {
+    expect_true(all(names(maps[[g]]) %in% .geom_info(g)$extra))
+    spec <- .new_spec("df")
+    spec$layers[[1]] <- .new_layer(g)
+    xy <- if (g %in% c("qq", "qq_line", "rect")) list() else list(x = "a", y = "b")
+    spec$mapping <- c(xy, maps[[g]])
+    expect_null(.render_problem(spec, df))
+    p <- .eval_code(.spec_to_code(spec), df, "df")
+    expect_no_error(suppressWarnings(ggplot2::ggplot_build(p)))
+  }
+})
+
+test_that("reference lines take their position from a number field", {
+  spec <- .new_spec("mtcars")
+  spec$layers[[1]] <- .new_layer("hline")
+  expect_match(.render_problem(spec, mtcars), "Enter yintercept", fixed = TRUE)
+  ctl <- .geom_info("hline")$params$yintercept
+  expect_null(.ctl_value(ctl, NA))
+  spec$layers[[1]]$params$yintercept <- .ctl_value(ctl, 20)
+  expect_null(.render_problem(spec, mtcars))
+  expect_match(.spec_to_code(spec), "geom_hline(yintercept = 20)", fixed = TRUE)
+  expect_no_error(ggplot2::ggplot_build(.eval_code(.spec_to_code(spec), mtcars, "mtcars")))
+})
+
+test_that("extra aesthetic selects show only for geoms that need them", {
+  spec <- shiny::reactiveVal(.init_spec("mtcars", mtcars))
+  expect_false("ymin" %in% .aes_shown(shiny::isolate(spec()), 0L))
+  shiny::testServer(.mod_layer_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
+    session$flushReact()
+    session$setInputs(g1 = "errorbar")
+    expect_true(all(c("ymin", "ymax") %in% .aes_shown(spec(), 0L)))
+    s <- spec(); s$mapping$ymin <- "wt"; spec(s)
+    # Switching away drops the column, so no stray ymin is left in the code.
+    session$setInputs(g1 = "qq")
+    expect_null(spec()$mapping$ymin)
+    expect_null(spec()$mapping$x)
+    expect_true("sample" %in% .aes_shown(spec(), 0L))
+  })
 })
 
 test_that("aes module maps and unmaps columns", {
@@ -91,6 +145,43 @@ test_that("aes module maps and unmaps columns", {
     expect_identical(spec()$mapping$colour, "cyl")
     session$setInputs(colour = "")
     expect_null(spec()$mapping$colour)
+  })
+})
+
+test_that("aes module edits only the active layer once there are two", {
+  s <- .init_spec("mtcars", mtcars)
+  s$layers <- list(.new_layer("point"), .new_layer("line"))
+  spec   <- shiny::reactiveVal(s)
+  active <- shiny::reactiveVal(2L)
+  shiny::testServer(.mod_aes_server, args = list(spec = spec, datasets = list(mtcars = mtcars),
+                                                 active = active), {
+    session$flushReact()
+    session$setInputs(colour = "gear")
+    expect_identical(spec()$layers[[2]]$mapping$colour, "gear")
+    expect_null(spec()$mapping$colour)
+    expect_match(.spec_to_code(spec()), "geom_line(aes(colour = gear))", fixed = TRUE)
+    active(1L)
+    session$flushReact()
+    session$setInputs(colour = "cyl")
+    expect_identical(spec()$layers[[1]]$mapping$colour, "cyl")
+    expect_identical(spec()$layers[[2]]$mapping$colour, "gear")
+    # Emptying the field hands colour back to the plot's mapping.
+    session$setInputs(colour = "")
+    expect_null(spec()$layers[[1]]$mapping$colour)
+  })
+  expect_named(.layer_choices(s), c("Layer 1 \u00b7 Point", "Layer 2 \u00b7 Line"))
+})
+
+test_that("deleting down to one layer moves its mapping to the plot", {
+  s <- .init_spec("mtcars", mtcars)
+  s$layers <- list(.new_layer("point"), .new_layer("line"))
+  s$layers[[2]]$mapping$colour <- "gear"
+  spec <- shiny::reactiveVal(s)
+  shiny::testServer(.mod_layer_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
+    session$flushReact()
+    session$setInputs(del1 = 1)
+    expect_identical(spec()$mapping$colour, "gear")
+    expect_length(spec()$layers[[1]]$mapping, 0)
   })
 })
 

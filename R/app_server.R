@@ -57,8 +57,9 @@
     }
 
     if (picker) .setup_dataset_handler(input, spec, datasets)
-    .mod_layer_server("layer", spec, datasets, resync)
-    .mod_aes_server("aes", spec, datasets)
+    active <- .setup_active_layer(input, session, spec)
+    .mod_layer_server("layer", spec, datasets, resync, active)
+    .mod_aes_server("aes", spec, datasets, resync, active)
     .mod_facet_server("facet", spec, datasets)
     .mod_scales_server("scales", spec, datasets)
     .mod_theme_server("theme", spec)
@@ -83,6 +84,35 @@
     .setup_history(input, session, spec_d, restore, start)
     .setup_variants(input, output, spec, restore, datasets)
   }
+}
+
+#' @noRd
+.setup_active_layer <- function(input, session, spec) {
+  # With two or more layers one is always active: the Aesthetics tab edits
+  # its mapping and its card is the one shown open. A new layer becomes
+  # active; a deleted one hands over to its neighbour.
+  active <- shiny::reactive({
+    n <- length(spec()$layers)
+    a <- suppressWarnings(as.integer(.or_default(input$active_layer, "1")))
+    if (length(a) == 0 || is.na(a)) 1L else min(max(1L, a), n)
+  })
+  sent   <- NULL
+  last_n <- length(shiny::isolate(spec()$layers))
+  shiny::observe({
+    s   <- spec()
+    n   <- length(s$layers)
+    ch  <- .layer_choices(s)
+    sel <- if (n > last_n) n else shiny::isolate(active())
+    last_n <<- n
+    if (!identical(ch, sent) || !identical(as.character(sel), shiny::isolate(input$active_layer))) {
+      shiny::updateSelectInput(session, "active_layer", choices = ch, selected = sel)
+      sent <<- ch
+    }
+    session$sendCustomMessage("gd-ui", list(classes = list(
+      list(id = "gd-active-layer", cls = "d-none", on = n < 2)
+    )))
+  })
+  active
 }
 
 # ============================================================================ #
@@ -227,7 +257,11 @@
   # the tryCatch.
   tryCatch(
     print(.eval_code(code, data, spec$data_name)),
-    error = function(e) shiny::validate(shiny::need(FALSE, .explain_error(conditionMessage(e))))
+    error = function(e) {
+      mapped <- unlist(lapply(c(list(spec$mapping), lapply(spec$layers, `[[`, "mapping")),
+                              function(m) names(.drop_empty(m))))
+      shiny::validate(shiny::need(FALSE, .explain_error(conditionMessage(e), mapped)))
+    }
   )
 }
 

@@ -22,7 +22,7 @@
     "layer.up"           = "Draw this layer earlier, so later layers cover it.",
     "layer.down"         = "Draw this layer later, on top of the earlier ones.",
     "layer.delete"       = "Remove this layer.",
-    "layer.aes"          = "Columns used by this layer only; empty takes the plot's aesthetics.",
+    "layer.active"       = "The layer you are working on: the Aesthetics tab sets its columns, e.g. its own colour. Scales, theme, labels and facets are shared by all layers.",
     "param.height"       = "Vertical jitter: how far points are moved up or down at random.",
     "param.size"         = "Size of points or text.",
     "param.alpha"        = "Opacity from 0 (fully transparent) to 1 (solid).",
@@ -46,6 +46,20 @@
     "aes.shape"          = "Column that sets the point symbol; works best with few categories.",
     "aes.group"          = "Column that splits the data into groups, e.g. one line per group.",
     "aes.label"          = "Column with the text to print; needed by the Text geom.",
+    "aes.ymin"           = "Column with the lower end of each bar, range or ribbon.",
+    "aes.ymax"           = "Column with the upper end of each bar, range or ribbon.",
+    "aes.xmin"           = "Column with the left end of each rectangle or horizontal range.",
+    "aes.xmax"           = "Column with the right end of each rectangle or horizontal range.",
+    "aes.xend"           = "Column with the x position where each segment ends.",
+    "aes.yend"           = "Column with the y position where each segment ends.",
+    "aes.z"              = "Column with the height over an x/y grid, drawn as contour lines.",
+    "aes.sample"         = "Column whose values are compared with a theoretical distribution.",
+    "aes.angle"          = "Column with the direction of each spoke, in radians.",
+    "aes.radius"         = "Column with the length of each spoke.",
+    "param.yintercept"   = "Height of the horizontal line on the y axis.",
+    "param.xintercept"   = "Position of the vertical line on the x axis.",
+    "param.slope"        = "Slope of the line; empty means 1.",
+    "param.intercept"    = "Where the line crosses the y axis; empty means 0.",
     "theme.base"         = "Complete theme that sets the overall look.",
     "theme.base_size"    = "Base font size in points; all text scales with it.",
     "theme.legend"       = "Where the legend is placed, or hide it.",
@@ -192,6 +206,13 @@
     var s = c.map(function(x) { return '<i style=\"background:' + x + '\"></i>'; }).join('');
     return '<div>' + (s ? '<span class=\"gd-swatch\">' + s + '</span>' : '') + esc(d.label) + '</div>';
   }
+
+  // Start width only: max(300px, 25% of the window). bslib's drag handle
+  // writes the same inline variable afterwards, so dragging stays free.
+  $(function() {
+    var l = document.querySelector('.bslib-sidebar-layout');
+    if (l) l.style.setProperty('--_sidebar-width', Math.max(300, window.innerWidth / 4) + 'px');
+  });
 
   // Show the required-aesthetic stars named in m.on, hide the others.
   // Registered on DOM ready, before Shiny connects and sends the first one.

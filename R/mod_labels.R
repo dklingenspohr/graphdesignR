@@ -55,7 +55,7 @@
 .family_choices <- function(current = "") {
   # The three families every graphics device knows; any other installed font
   # can be typed in (selectize create), and an imported one is kept listed.
-  fams <- c("Default" = "", "sans" = "sans", "serif" = "serif", "mono" = "mono")
+  fams <- c("Default font" = "", "sans" = "sans", "serif" = "serif", "mono" = "mono")
   current <- .or_empty(current)
   if (!current %in% fams) fams <- c(fams, structure(current, names = current))
   fams
@@ -120,30 +120,31 @@
                      shiny::div(shiny::textInput(ns(paste0("legend_", a)), NULL, value = .or_empty(labs[[a]]),
                                                  width = "100%", placeholder = "Column name")))
         })),
-        # One named row per property: a bare icon toolbar was hard to map
-        # to what each button changes.
+        # One toolbar row: size | face | colour | alignment, each group split
+        # by a thin line; every button explains itself in its tooltip.
         shiny::div(
-          class = "gd-lab-grid",
-          key("Size"),
-          shiny::div(.icon_button(nid("minus"), "\u2212", "style.size"),
-                     shiny::span(class = "gd-size", shiny::uiOutput(nid("size"), inline = TRUE)),
-                     .icon_button(nid("plus"), "+", "style.size")),
-          key("Face"),
-          shiny::div(.icon_button(nid("bold"),   shiny::icon("bold"),   "style.bold"),
-                     .icon_button(nid("italic"), shiny::icon("italic"), "style.italic")),
-          key("Colour"),
-          shiny::div(.colour_dot(nid("colour")),
-                     shiny::uiOutput(nid("colour_text"), inline = TRUE, class = "small")),
-          key("Font"),
-          shiny::div(.family_input(nid("family"), NULL, label_style[[l]]$family)),
-          key("Alignment"),
-          shiny::div(lapply(names(.align_positions()), function(pos) {
+          class = "gd-toolbar",
+          .icon_button(nid("minus"), "\u2212", "style.size"),
+          shiny::span(class = "gd-size", shiny::uiOutput(nid("size"), inline = TRUE)),
+          .icon_button(nid("plus"), "+", "style.size"),
+          shiny::span(class = "gd-sep"),
+          .icon_button(nid("bold"),   shiny::icon("bold"),   "style.bold"),
+          .icon_button(nid("italic"), shiny::icon("italic"), "style.italic"),
+          shiny::span(class = "gd-sep"),
+          .colour_dot(nid("colour")),
+          shiny::span(class = "gd-sep"),
+          lapply(names(.align_positions()), function(pos) {
             .icon_button(nid(pos), shiny::icon(paste0("align-", pos)), paste0("style.", pos))
-          })),
-          if (angle) key("Angle"),
-          if (angle) shiny::div(.icon_button(nid("ccw"), "\u2212", "style.angle"),
-                                shiny::span(class = "gd-size", shiny::uiOutput(nid("angle"), inline = TRUE)),
-                                .icon_button(nid("cw"), "+", "style.angle"))
+          })
+        ),
+        # Font select and angle do not fit the toolbar: second row.
+        shiny::div(
+          class = "gd-toolbar",
+          shiny::div(class = "flex-grow-1 gd-min0", .family_input(nid("family"), NULL, label_style[[l]]$family)),
+          if (angle) shiny::span(class = "gd-sep"),
+          if (angle) .icon_button(nid("ccw"), "\u2212", "style.angle"),
+          if (angle) shiny::span(class = "gd-size", shiny::uiOutput(nid("angle"), inline = TRUE)),
+          if (angle) .icon_button(nid("cw"), "+", "style.angle")
         )
       )
     )
@@ -261,10 +262,6 @@
         v <- style()$size
         if (is.null(v)) shiny::span(class = "text-muted", paste(round(defaults()$size), "pt"))
         else paste(v, "pt")
-      })
-      output[[paste0(out, "colour_text")]] <- shiny::renderUI({
-        v <- style()$colour
-        if (is.null(v)) shiny::span(class = "text-muted", defaults()$colour) else toupper(v)
       })
       output[[paste0(out, "preview")]] <- shiny::renderUI({
         hidden  <- isTRUE(style()$hidden)

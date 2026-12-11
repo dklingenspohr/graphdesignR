@@ -27,6 +27,13 @@
                      .quote_list(absent), spec$data_name))
     }
 
+    # Reference lines take their position as a number in the layer card.
+    pos <- c(hline = "yintercept", vline = "xintercept")[layer$geom]
+    if (!is.na(pos) && is.null(layer$params[[pos]])) {
+      return(sprintf("Cannot render: a %s line needs a position. Enter %s in the layer card under Layers.",
+                     if (pos == "yintercept") "horizontal" else "vertical", pos))
+    }
+
     entry <- catalog[[layer$geom]]
     if (is.null(entry)) next
     missing <- setdiff(entry$aes, names(mapping))
@@ -54,11 +61,31 @@
 # ============================================================================ #
 
 #' @noRd
-.explain_error <- function(msg) {
-  msg   <- .strip_ansi(msg)
+.explain_error <- function(msg, mapped = character(0)) {
+  # ggplot2 wraps long messages; one line keeps a list of aesthetics whole
+  # for the patterns below ("ymin and\n  ymax" was cut to "ymin and").
+  msg <- gsub("\\s*\n\\s*", " ", .strip_ansi(msg))
+  # "missing aesthetics: y" although y is set means the layer's statistic
+  # dropped it (a dotplot bins along x by default); asking to pick a column
+  # for y would send the user in circles.
+  miss <- regmatches(msg, regexec("requires the following missing aesthetics: ([^.\n]+)", msg))[[1]]
+  if (length(miss) == 2) {
+    need <- trimws(strsplit(gsub("`", "", miss[2]), ",| and ")[[1]])
+    need <- need[nzchar(need)]
+    if (length(need) && all(need %in% mapped)) {
+      return(sprintf(paste("Cannot render: %s is set, but this layer drops it while computing.",
+                           "A dotplot, for example, bins along x unless binaxis is \"y\":",
+                           "set binaxis to y in the layer, or set %s to (none) under Aesthetics."),
+                     .quote_list(need), .quote_list(need)))
+    }
+  }
   rules <- list(
     c("requires the following missing aesthetics: ([^.\n]+)",
       "Cannot render: this geom needs \\1. Pick a column for it under Aesthetics."),
+    c("requires two of the following aesthetics: ([^.]+)",
+      "Cannot render: this geom needs two of \\1. Pick columns for them under Aesthetics."),
+    c("[Tt]he package .?([A-Za-z0-9.]+).? is required|there is no package called .([A-Za-z0-9.]+).",
+      "Cannot render: this geom needs the package \\1\\2. Install it with install.packages(\"\\1\\2\")."),
     c("must only have an? .?x.? or .?y.? aesthetic",
       "Cannot render: this geom takes x or y, not both. Set one of them to (none) under Aesthetics."),
     c("[Cc]ontinuous variable cannot be mapped to (the )?.?shape",
@@ -72,9 +99,8 @@
     hit <- regmatches(msg, regexpr(r[1], msg, perl = TRUE))
     if (length(hit)) return(sub(r[1], r[2], hit, perl = TRUE))
   }
-  # Unknown error: keep ggplot2's own lines, they are still the best hint.
-  lines <- trimws(strsplit(msg, "\n", fixed = TRUE)[[1]])
-  paste("Cannot render:", paste(lines[nzchar(lines)], collapse = " "))
+  # Unknown error: keep ggplot2's own text, it is still the best hint.
+  paste("Cannot render:", trimws(msg))
 }
 
 #' @noRd
