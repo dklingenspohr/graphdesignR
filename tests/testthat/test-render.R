@@ -21,7 +21,7 @@ test_that("valid specs report no problem", {
 
 test_that("missing required aesthetic is named", {
   msg <- .render_problem(spec_for("area", list(x = "mpg")), mtcars)
-  expect_match(msg, "Area geom needs 'y'", fixed = TRUE)
+  expect_match(msg, "chart type Area needs 'y'", fixed = TRUE)
 })
 
 test_that("y on an x-only geom is explained", {

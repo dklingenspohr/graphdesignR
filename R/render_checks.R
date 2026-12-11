@@ -23,7 +23,7 @@
     cols    <- c(unlist(mapping, use.names = FALSE), .facet_vars(spec$facet))
     absent  <- setdiff(cols, names(data))
     if (length(absent)) {
-      return(sprintf("Cannot render: the column %s does not exist in %s. Pick another column under Chart.",
+      return(sprintf("Cannot render: the column %s does not exist in %s. Pick another column under Chart or Colours.",
                      .quote_list(absent), spec$data_name))
     }
 
@@ -38,12 +38,12 @@
     if (is.null(entry)) next
     missing <- setdiff(entry$aes, names(mapping))
     if (length(missing)) {
-      return(sprintf("Cannot render: the %s geom needs %s. Pick a column for %s under Chart.",
+      return(sprintf("Cannot render: the chart type %s needs %s. Pick a column for %s in its layer under Chart.",
                      entry$label, .quote_list(missing), .quote_list(missing)))
     }
     extra <- intersect(entry$drop, names(mapping))
     if (length(extra)) {
-      return(sprintf("Cannot render: the %s geom computes %s itself and only takes x. Set %s to (none) under Chart.",
+      return(sprintf("Cannot render: the chart type %s computes %s itself and only takes x. Set %s to (none) in its layer under Chart.",
                      entry$label, .quote_list(extra), .quote_list(extra)))
     }
     if (!is.null(mapping$shape) && is.numeric(data[[mapping$shape]])) {
@@ -93,7 +93,7 @@
     c("[Dd]iscrete values? supplied to (a )?continuous scale|[Cc]ontinuous values? supplied to (a )?discrete scale",
       "Cannot render: a column's type does not fit this geom (numbers vs. categories). Try another column."),
     c("object '([^']+)' not found",
-      "Cannot render: '\\1' was not found in the data. Pick another column under Chart.")
+      "Cannot render: '\\1' was not found in the data. Pick another column under Chart or Colours.")
   )
   for (r in rules) {
     hit <- regmatches(msg, regexpr(r[1], msg, perl = TRUE))

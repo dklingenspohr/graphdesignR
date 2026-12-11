@@ -32,7 +32,7 @@
 - Grundstock (Stages 01–05): 1 Layer, kuratierte Geoms, Aes, Labels, Theme-Basics, Code-Output, Copy, Import.
 
 ## UI / Verhalten
-- ~~Layout: Icon-Tabs links (Layers, Aes, Scales, Theme, Labels)~~ – geändert 2026-12-11 (User, Design-Handoff `design-handoff-10.md`): **fünf Menüs nach Arbeitsablauf** Chart · Colours · Axes · Text · Style. Sidebar 25 % (min. 300 px), Plot rechts, Code darunter. Alltagswörter in der UI, ggplot-Namen nur in Tooltip und Code. "Active layer" entfällt (Layer-Aufklappkarten). Width/Height in die Toolbar über dem Plot.
+- ~~Layout: Icon-Tabs links (Layers, Aes, Scales, Theme, Labels)~~ – geändert 2026-12-11 (User, Design-Handoff `design-handoff-10.md`): **fünf Menüs nach Arbeitsablauf** Chart · Colours · Axes · Text · Style. Sidebar Standard 25 % der Seite (ohne Mindestbreite, User 2026-12-11), Plot rechts, Code darunter. Alltagswörter in der UI, ggplot-Namen nur in Tooltip und Code. "Active layer" entfällt (Layer-Aufklappkarten). Width/Height in die Toolbar über dem Plot.
 - Umbau-Details (2026-12-11, User): Standard-Preset bleibt `theme_grey` (Code für neue Plots unverändert). "Colour by" nur auf Plot-Ebene + "Applies to"-Checkboxen; kein eigenes Colour by pro Layer. Tick-Beschriftung: 0°/45°/90° + "Custom…" mit freiem Winkel. Erzeugter Code bleibt für dieselbe Spec identisch.
 - Rendering: live, debounce ~300 ms.
 - Plot-Vorschau: Breite/Höhe einstellbar (damit Schriftgrößen realistisch).

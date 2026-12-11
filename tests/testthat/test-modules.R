@@ -121,19 +121,26 @@ test_that("reference lines take their position from a number field", {
   expect_no_error(ggplot2::ggplot_build(.eval_code(.spec_to_code(spec), mtcars, "mtcars")))
 })
 
-test_that("extra aesthetic selects show only for geoms that need them", {
+test_that("extra columns show in a layer card only for chart types that need them", {
+  expect_false("ymin" %in% unlist(.layer_aes("point", character(0))))
+  expect_identical(.layer_aes("errorbar", character(0))$main, c("x", "y", "ymin", "ymax", "xmin", "xmax"))
+  expect_identical(.layer_aes("qq", character(0))$main, "sample")
+  expect_identical(.layer_aes("bar", character(0))$main, "x")
+  expect_identical(.layer_aes("text", character(0))$more, "group")
+  # A leftover mapping stays visible under More options so it can be cleared.
+  expect_true("xend" %in% .layer_aes("point", "xend")$more)
   spec <- shiny::reactiveVal(.init_spec("mtcars", mtcars))
-  expect_false("ymin" %in% .aes_shown(shiny::isolate(spec()), 0L))
   shiny::testServer(.mod_layer_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
     session$flushReact()
     session$setInputs(g1 = "errorbar")
-    expect_true(all(c("ymin", "ymax") %in% .aes_shown(spec(), 0L)))
-    s <- spec(); s$mapping$ymin <- "wt"; spec(s)
+    session$setInputs(a1_ymin = "wt")
+    expect_identical(spec()$mapping$ymin, "wt")
+    expect_false("ymin" %in% .layer_state(spec(), 1)$missing)
+    expect_true("ymax" %in% .layer_state(spec(), 1)$missing)
     # Switching away drops the column, so no stray ymin is left in the code.
     session$setInputs(g1 = "qq")
     expect_null(spec()$mapping$ymin)
     expect_null(spec()$mapping$x)
-    expect_true("sample" %in% .aes_shown(spec(), 0L))
   })
 })
 
@@ -147,7 +154,7 @@ test_that("required aesthetics are marked, alternatives filled by either", {
   expect_identical(.aes_need(c("x|y", "x"), character(0))$x$text, "required")
 })
 
-test_that("aes module maps and unmaps columns", {
+test_that("aes module maps and unmaps group columns for the whole plot", {
   spec <- shiny::reactiveVal(.new_spec())
   shiny::testServer(.mod_aes_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
     session$flushReact()  # mimic the browser's initial input round
@@ -158,28 +165,41 @@ test_that("aes module maps and unmaps columns", {
   })
 })
 
-test_that("aes module edits only the active layer once there are two", {
+test_that("each layer card sets its own columns, layer 1 the plot's", {
   s <- .init_spec("mtcars", mtcars)
-  s$layers <- list(.new_layer("point"), .new_layer("line"))
-  spec   <- shiny::reactiveVal(s)
-  active <- shiny::reactiveVal(2L)
-  shiny::testServer(.mod_aes_server, args = list(spec = spec, datasets = list(mtcars = mtcars),
-                                                 active = active), {
+  s$layers <- list(.new_layer("point"), .new_layer("smooth"))
+  spec <- shiny::reactiveVal(s)
+  shiny::testServer(.mod_layer_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
     session$flushReact()
-    session$setInputs(colour = "gear")
-    expect_identical(spec()$layers[[2]]$mapping$colour, "gear")
-    expect_null(spec()$mapping$colour)
-    expect_match(.spec_to_code(spec()), "geom_line(aes(colour = gear))", fixed = TRUE)
-    active(1L)
-    session$flushReact()
-    session$setInputs(colour = "cyl")
-    expect_identical(spec()$layers[[1]]$mapping$colour, "cyl")
-    expect_identical(spec()$layers[[2]]$mapping$colour, "gear")
-    # Emptying the field hands colour back to the plot's mapping.
-    session$setInputs(colour = "")
-    expect_null(spec()$layers[[1]]$mapping$colour)
+    expect_identical(.layer_summary(spec(), 2), "same X and Y as layer 1")
+    session$setInputs(a2_y = "hp")
+    expect_identical(spec()$layers[[2]]$mapping$y, "hp")
+    expect_match(.spec_to_code(spec()), "geom_smooth(aes(y = hp))", fixed = TRUE)
+    expect_identical(.layer_summary(spec(), 2), "Y hp")
+    session$setInputs(a1_x = "wt")
+    expect_identical(spec()$mapping$x, "wt")
+    expect_null(spec()$layers[[1]]$mapping$x)
+    # Emptying a layer's field hands the column back to layer 1's.
+    session$setInputs(a2_y = "")
+    expect_null(spec()$layers[[2]]$mapping$y)
   })
-  expect_named(.layer_choices(s), c("Layer 1 \u00b7 Point", "Layer 2 \u00b7 Line"))
+  expect_identical(.layer_column_choices(mtcars, "mpg")[[1]], "")
+  expect_named(.layer_column_choices(mtcars, "mpg")[1], "(same as layer 1: mpg)")
+})
+
+test_that("transparency in percent writes alpha, 0 % writes nothing", {
+  expect_identical(.pct_to_alpha(20), 0.8)
+  expect_null(.pct_to_alpha(0))
+  expect_identical(.alpha_to_pct(0.8), 20)
+  expect_identical(.alpha_to_pct(NULL), 0)
+  spec <- shiny::reactiveVal(.init_spec("mtcars", mtcars))
+  shiny::testServer(.mod_layer_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
+    session$flushReact()
+    session$setInputs(p1_point_alpha = 30)
+    expect_match(.spec_to_code(spec()), "geom_point(alpha = 0.7)", fixed = TRUE)
+    session$setInputs(p1_point_alpha = 0)
+    expect_null(spec()$layers[[1]]$params$alpha)
+  })
 })
 
 test_that("deleting down to one layer moves its mapping to the plot", {
@@ -292,17 +312,25 @@ test_that("scales module writes palettes, axes and coordinates", {
   })
 })
 
-test_that("facet module writes wrap and grid facets", {
+test_that("split into panels writes wrap and grid facets", {
   spec <- shiny::reactiveVal(.init_spec("mtcars", mtcars))
   shiny::testServer(.mod_facet_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
     session$flushReact()
-    session$setInputs(type = "wrap", var = "gear", scales = "free")
+    session$setInputs(split = "gear", layout = "wrap", scales = "free")
     expect_match(.spec_to_code(spec()), 'facet_wrap(~gear, scales = "free")', fixed = TRUE)
-    session$setInputs(type = "grid", rows = "am", scales = "fixed")
-    expect_match(.spec_to_code(spec()), "facet_grid(am ~ .)", fixed = TRUE)
-    session$setInputs(type = "none")
+    session$setInputs(layout = "rows", scales = "fixed")
+    expect_match(.spec_to_code(spec()), "facet_grid(gear ~ .)", fixed = TRUE)
+    session$setInputs(layout = "cols", by2 = "am")
+    expect_match(.spec_to_code(spec()), "facet_grid(am ~ gear)", fixed = TRUE)
+    session$setInputs(split = "")
     expect_no_match(.spec_to_code(spec()), "facet", fixed = TRUE)
   })
+  # Every facet the import can produce maps to inputs and back unchanged.
+  for (f in list(list(type = "none"), list(type = "wrap", var = "cyl", scales = "free_y"),
+                 list(type = "grid", rows = "am"), list(type = "grid", rows = "am", cols = "gear"))) {
+    v <- .facet_inputs(f)
+    expect_identical(.facet_from_inputs(v$split, v$layout, v$by2, v$scales)[names(f)], f)
+  }
 })
 
 test_that("breaks text parses values and optional labels", {

@@ -24,7 +24,7 @@ test_that("ui builds with and without dataset picker", {
 })
 
 test_that("sidebar has the five menus in work order, size sits above the plot", {
-  html <- htmltools::renderTags(.build_app_ui(list(df = mtcars), picker = FALSE))$html
+  html <- as.character(.build_app_ui(list(df = mtcars), picker = FALSE))
   tabs <- regmatches(html, gregexpr("(?<=data-value=\")[A-Za-z]+", html, perl = TRUE))[[1]]
   expect_identical(unique(tabs), c("Chart", "Colours", "Axes", "Text", "Style"))
   # The size fields sit in the plot toolbar, between redo and save variant.
@@ -42,7 +42,7 @@ test_that("changing aesthetics updates the code", {
   shiny::testServer(.app_server(list(mtcars = mtcars), picker = FALSE), {
     session$elapse(301)
     expect_match(output$code, "aes(x = mpg, y = cyl)", fixed = TRUE)
-    session$setInputs(`aes-x` = "hp", `aes-y` = "")
+    session$setInputs(`layer-a1_x` = "hp", `layer-a1_y` = "")
     session$elapse(301)
     expect_match(output$code, "aes(x = hp)", fixed = TRUE)
   })

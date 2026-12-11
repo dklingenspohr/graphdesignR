@@ -18,15 +18,14 @@
     "section.Style"      = "Overall look: backgrounds, grid lines, ready-made designs (theme in ggplot2).",
     "plot.size"          = "Size of the preview in pixels. Text sizes only look realistic at the size you will export.",
     "dataset"            = "Example data to try the app with.",
-    "geom"               = "Geometric object that represents each observation. Hover a common one for an example.",
+    "geom"               = "How each observation is drawn: points, bars, lines and so on. Hover a type in the list for an example.",
     "layer.add"          = "Add another layer on top, e.g. points over boxplots or a smooth line over points.",
     "layer.up"           = "Draw this layer earlier, so later layers cover it.",
     "layer.down"         = "Draw this layer later, on top of the earlier ones.",
     "layer.delete"       = "Remove this layer.",
-    "layer.active"       = "The layer you are working on: its columns and look are set below, e.g. its own colour. Axes, text, style and panels are shared by all layers.",
     "param.height"       = "Vertical jitter: how far points are moved up or down at random.",
     "param.size"         = "Size of points or text.",
-    "param.alpha"        = "Opacity from 0 (fully transparent) to 1 (solid).",
+    "param.alpha"        = "0 % is solid, 100 % invisible; overlapping marks show through.",
     "param.shape"        = "Symbol used for each point.",
     "param.linewidth"    = "Thickness of lines.",
     "param.linetype"     = "Pattern of lines: solid, dashed, dotted and so on.",
@@ -46,7 +45,7 @@
     "aes.size"           = "Column that sets the size of points or text.",
     "aes.shape"          = "Column that sets the point symbol; works best with few categories.",
     "aes.group"          = "Column that splits the data into groups, e.g. one line per group.",
-    "aes.label"          = "Column with the text to print; needed by the Text geom.",
+    "aes.label"          = "Column with the text to print; needed by text labels.",
     "aes.ymin"           = "Column with the lower end of each bar, range or ribbon.",
     "aes.ymax"           = "Column with the upper end of each bar, range or ribbon.",
     "aes.xmin"           = "Column with the left end of each rectangle or horizontal range.",
@@ -72,7 +71,8 @@
     "theme.family"       = "Font family for all text; type a name to use another installed font.",
     "theme.panel_bg"     = "Background behind the data area.",
     "theme.plot_bg"      = "Background of the whole plot, including titles and legend.",
-    "facet.type"         = "Split the plot into small panels, one per group of the data.",
+    "facet.type"         = "Wrap fills rows of panels; side by side and stacked keep panels in one row or column.",
+    "facet.by2"          = "A second column for the other direction: a grid of panels, one per combination.",
     "facet.var"          = "Column whose values each get their own panel.",
     "facet.rows"         = "Column whose values become rows of panels.",
     "facet.cols"         = "Column whose values become columns of panels.",
@@ -108,8 +108,11 @@
 }
 
 #' @noRd
-.with_tip <- function(label, key, placement = "right") {
+.with_tip <- function(label, key, placement = "right", gg = NULL) {
+  # The screen says it in everyday words; gg names the ggplot2 term in the
+  # tooltip, so people can find it in the code and in ggplot2's docs.
   tip <- .help_texts()[key]
+  if (!is.null(gg)) tip <- paste0(if (!is.na(tip)) paste0(tip, " "), "In ggplot2: ", gg, ".")
   if (is.na(tip)) return(label)
   bslib::tooltip(shiny::span(label, class = "gd-tip"), unname(tip), placement = placement)
 }
@@ -165,6 +168,20 @@
 }
 
 #' @noRd
+.more_options <- function(id, hint, ...) {
+  # Rare settings stay folded away; the grey hint says what is inside, so
+  # nobody has to open it to find out.
+  shiny::div(
+    class = "gd-more",
+    shiny::tags$button(type = "button", class = "gd-more-link", `data-bs-toggle` = "collapse",
+                       `data-bs-target` = paste0("#", id), `aria-expanded` = "false",
+                       `aria-controls` = id, shiny::span(class = "gd-more-arrow", "\u25b8"),
+                       "More options", shiny::span(class = "gd-hint", paste0(" \u00b7 ", hint))),
+    shiny::div(id = id, class = "collapse", shiny::div(class = "pt-2", ...))
+  )
+}
+
+#' @noRd
 .colour_dot <- function(id) {
   # Native <input type=color> instead of a picker package: no dependency, and
   # Shiny only hears about it once a colour is chosen, so "unset" stays NULL.
@@ -208,13 +225,6 @@
     return '<div>' + (s ? '<span class=\"gd-swatch\">' + s + '</span>' : '') + esc(d.label) + '</div>';
   }
 
-  // Start width only: max(300px, 25% of the window). bslib's drag handle
-  // writes the same inline variable afterwards, so dragging stays free.
-  $(function() {
-    var l = document.querySelector('.bslib-sidebar-layout');
-    if (l) l.style.setProperty('--_sidebar-width', Math.max(300, window.innerWidth / 4) + 'px');
-  });
-
   // Required-aesthetic badges: text (empty hides it via CSS) and red while
   // the field is still missing. Registered on DOM ready, before Shiny
   // connects and sends the first one.
@@ -239,6 +249,10 @@
         var el = document.getElementById(c.id);
         if (el) $(el).css(c.css);
       });
+      (m.text || []).forEach(function(t) {
+        var el = document.getElementById(t.id);
+        if (el) el.textContent = t.text;
+      });
     });
   });
 
@@ -254,6 +268,7 @@
     $('#gd-geom-preview').hide();
   });
   $(document).on('change', '.gd-geom select', function() { $('#gd-geom-preview').hide(); });
+
   "
 }
 

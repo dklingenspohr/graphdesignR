@@ -15,9 +15,8 @@
   secs <- .section_contents(spec, datasets[[spec$data_name]])
   bslib::page_sidebar(
     title   = "graphdesignR",
-    # 25% of the window at start; .app_js() raises it once to the 300px the
-    # five tabs need (validateCssUnit rejects max() here). After that the
-    # user drags it, so nothing may pin the width.
+    # 25% of the window by default (User 2026-12-11), following window
+    # resizes; once the user drags the edge, bslib keeps that width.
     sidebar = bslib::sidebar(
       width = "25vw",
       if (picker) shiny::selectInput("dataset", .with_tip("Dataset", "dataset"),
@@ -29,15 +28,11 @@
       bslib::navset_underline(
         id = "sections",
         .section("Chart", "chart-simple", "What should the plot show?",
-                 # Shown from two layers on; the server keeps choices and
-                 # visibility in step with the layer stack.
-                 shiny::div(
-                   id = "gd-active-layer", class = if (length(spec$layers) < 2) "d-none",
-                   shiny::selectInput("active_layer", .with_tip("Active layer", "layer.active"),
-                                      choices = .layer_choices(spec))
-                 ),
-                 .mod_layer_ui("layer"), .slot("Aes", secs), .slot("Facet", secs)),
-        .section("Colours", "palette", "How are groups told apart?", .slot("Legend", secs)),
+                 .mod_layer_ui("layer"), .slot("Facet", secs)),
+        # ponytail: plot-level colour/fill/size/shape selects until the
+        # Colours menu gets its own module (stage 10c).
+        .section("Colours", "palette", "How are groups told apart?",
+                 .slot("Aes", secs), .slot("Legend", secs)),
         .section("Axes", "ruler-combined", "How are the values read?", .slot("Scales", secs)),
         .section("Text", "font", "What is written above and below?", .slot("Labels", secs)),
         .section("Style", "brush", "How does the plot look?", .slot("Theme", secs))
@@ -233,8 +228,45 @@
   .gd-lab-grid .form-group { margin-bottom: 0; width: 100%; }
   /* legend cards while nothing creates a legend: visible but inert */
   .gd-disabled { opacity: 0.45; pointer-events: none; }
-  /* the active layer's card, marked by a bar on its left edge */
-  .gd-lab.gd-active { border-left: 3px solid var(--bs-primary); padding-left: 0.6rem; }
+  /* collapsible cards (layers, later axes): no frame, a light dotted line
+     between neighbours; head with summary */
+  .gd-card + .gd-card { border-top: 1px dotted #ced4da; }
+  .gd-card:last-child { margin-bottom: 0.75rem; }
+  .gd-card-head { display: flex; align-items: center; gap: 0.15rem; padding: 0.6rem 0; }
+  .gd-card-toggle { display: flex; align-items: center; gap: 0.6rem; flex: 1 1 auto; min-width: 0;
+                    cursor: pointer; }
+  .gd-card-title { font-weight: 600; font-size: 15px; }
+  .gd-card-sum { font-size: 13px; color: var(--bs-secondary-color);
+                 white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gd-thumb-sm { width: 48px; height: 33px; object-fit: cover; border: 1px solid #dee2e6;
+                 border-radius: 4px; flex: none; }
+  .gd-card:has(> .collapse.show) .gd-card-closed,
+  .gd-card:has(> .collapse.show) .gd-thumb-sm,
+  .gd-card:has(> .collapsing) .gd-card-closed,
+  .gd-card:has(> .collapsing) .gd-thumb-sm { display: none; }
+  .gd-card-body { padding: 0 0 0.75rem; }
+  .gd-hint { font-size: 13px; color: var(--bs-secondary-color); font-weight: 400; }
+  .gd-under { margin: -0.6rem 0 0.75rem; }
+  /* columns: label left, select right */
+  .gd-col-row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center;
+                column-gap: 0.5rem; margin-bottom: 0.5rem; }
+  .gd-col-row > label { margin: 0; line-height: 1.2; }
+  .gd-col-row .form-group { margin-bottom: 0; min-width: 0; }
+  /* long entries such as (same as layer 1: displ) end in an ellipsis */
+  .gd-col-row .selectize-input { display: flex; flex-wrap: nowrap; align-items: center; overflow: hidden;
+                                 padding-right: 2rem; }
+  .gd-col-row .selectize-input > .item { flex: 0 1 auto; min-width: 0; overflow: hidden;
+                                         text-overflow: ellipsis; white-space: nowrap; }
+  .gd-col-row .gd-req-badge { display: block; margin-left: 0; }
+  .gd-cols { margin-bottom: 0.75rem; }
+  /* More options: quiet link that folds rare settings away */
+  .gd-more-link { border: 0; background: none; padding: 0; color: var(--bs-primary);
+                  text-align: left; font-size: 15px; }
+  .gd-more-arrow { display: inline-block; margin-right: 0.35rem; transition: transform 0.2s; }
+  .gd-more-link[aria-expanded='true'] .gd-more-arrow { transform: rotate(90deg); }
+  .gd-add { border: 1px dashed #b8bec4; background: transparent; border-radius: 8px;
+            color: var(--bs-primary); padding: 0.5rem; }
+  .gd-add:hover { background: var(--bs-tertiary-bg); }
   .gd-disabled .collapse { display: none; }
   /* label style toolbar: groups of icon buttons split by thin lines */
   .gd-toolbar { display: flex; align-items: center; gap: 0.15rem; margin-top: 0.5rem; }
@@ -277,8 +309,11 @@
     .bslib-sidebar-layout > .bslib-sidebar-resize-handle { left: 0 !important; }
     /* .sidebar is bslib's scroll container: ending it above the toggle keeps
        panels and scrollbar from running behind the button */
+    /* scrollbar always shown: menus differ in height, and an auto scrollbar
+       that comes and goes shifts the whole sidebar sideways on every switch */
     .bslib-sidebar-layout > .sidebar {
       margin-bottom: var(--gd-footer-h);
+      overflow-y: scroll;
     }
     .bslib-sidebar-layout > .collapse-toggle {
       top: auto !important; bottom: 0 !important;
