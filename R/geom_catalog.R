@@ -63,12 +63,52 @@
 }
 
 #' @noRd
+.ext_geoms <- function() {
+  # Chart types from other packages (Suggests). fn is the call in the code,
+  # written with pkg:: so it runs without library() and the app never attaches
+  # a package to the user's session. Not installed: still listed, the plot
+  # area says how to install it.
+  width <- .ctl_select("", c("66% and 95%" = "", "50%" = 0.5, "80%" = 0.8, "90%" = 0.9, "95%" = 0.95),
+                       numeric = TRUE)
+  side  <- .ctl_select("topright", c("Right / top" = "topright", "Left / bottom" = "bottomleft", "Both" = "both"))
+  just  <- .ctl_numeric(NA)
+  scale <- .ctl_num(0.9, 0.1, 1, 0.05)
+  alpha <- .ctl_num(1, 0, 1, 0.05)
+  smooth <- .ctl_num(1, 0.1, 5, 0.1)
+  list(
+    halfeye       = list(label = "Half-eye (ggdist)", pkg = "ggdist", fn = "stat_halfeye", aes = "y",
+                         params = list(adjust = smooth, .width = width, side = side, scale = scale,
+                                       justification = just, alpha = alpha)),
+    slab          = list(label = "Density slab (ggdist)", pkg = "ggdist", fn = "stat_slab", aes = "y",
+                         params = list(adjust = smooth, side = side, scale = scale,
+                                       justification = just, alpha = alpha)),
+    dots          = list(label = "Dots (ggdist)", pkg = "ggdist", fn = "stat_dots", aes = "y",
+                         params = list(side = side, scale = scale, justification = just, alpha = alpha)),
+    pointinterval = list(label = "Point and interval (ggdist)", pkg = "ggdist", fn = "stat_pointinterval",
+                         aes = "y", params = list(.width = width))
+  )
+}
+
+#' @noRd
+.geom_fn <- function(geom) {
+  # name: the call as written in the code; fun: the function, NULL when its
+  # package is not installed (or the geom unknown).
+  ext <- .ext_geoms()[[geom]]
+  if (!is.null(ext)) {
+    fun <- if (requireNamespace(ext$pkg, quietly = TRUE)) get(ext$fn, envir = asNamespace(ext$pkg))
+    return(list(name = paste0(ext$pkg, "::", ext$fn), fun = fun))
+  }
+  list(name = paste0("geom_", geom),
+       fun  = get0(paste0("geom_", geom), envir = asNamespace("ggplot2"), mode = "function"))
+}
+
+#' @noRd
 .geom_purpose <- function() {
   # What a chart type is for, as people look for it. Order within a group:
   # common ones first. A geom of a newer ggplot2 not listed here lands in Other.
   list(
     "Distribution"      = c("histogram", "density", "boxplot", "violin", "freqpoly", "dotplot",
-                            "qq", "qq_line", "rug"),
+                            "qq", "qq_line", "rug", "halfeye", "slab", "dots", "pointinterval"),
     "Relationship"      = c("point", "jitter", "smooth", "count", "quantile", "bin_2d", "hex",
                             "density_2d", "density_2d_filled"),
     "Comparison"        = c("col", "bar", "pointrange", "errorbar", "crossbar", "linerange"),
@@ -81,7 +121,7 @@
 
 #' @noRd
 .geom_choices <- function() {
-  info   <- c(.geom_catalog(), .generic_geoms())
+  info   <- c(.geom_catalog(), .generic_geoms(), .ext_geoms())
   groups <- .geom_purpose()
   groups$Other <- setdiff(names(info), unlist(groups))
   groups <- lapply(groups, function(g) {
@@ -94,7 +134,8 @@
 #' @noRd
 .geom_info <- function(geom) {
   cat <- .geom_catalog()
-  if (!is.null(cat[[geom]])) cat[[geom]] else .generic_geoms()[[geom]]
+  if (!is.null(cat[[geom]])) cat[[geom]] else if (!is.null(.ext_geoms()[[geom]])) .ext_geoms()[[geom]]
+  else .generic_geoms()[[geom]]
 }
 
 # ============================================================================ #
@@ -184,9 +225,11 @@
   # geom class + stat class (+ position) of every offered geom_*() call, so
   # an imported layer is matched back to the function that made it.
   if (!is.null(.gd_cache$table)) return(.gd_cache$table)
-  all  <- c(names(.geom_catalog()), names(.generic_geoms()))
+  all  <- c(names(.geom_catalog()), names(.generic_geoms()), names(.ext_geoms()))
+  # ponytail: rows of a package installed later appear after a restart (cache)
+  all  <- Filter(function(g) !is.null(.geom_fn(g)$fun), all)
   rows <- lapply(all, function(g) {
-    l <- suppressWarnings(get(paste0("geom_", g), envir = asNamespace("ggplot2"))())
+    l <- suppressWarnings(.geom_fn(g)$fun())
     c(name = g, geom = class(l$geom)[1], stat = class(l$stat)[1], pos = class(l$position)[1])
   })
   .gd_cache$table <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
@@ -205,10 +248,11 @@
 }
 
 #' @noRd
-.ctl_select <- function(default, choices) {
+.ctl_select <- function(default, choices, numeric = is.numeric(choices)) {
   # selectInput always returns strings; numeric choices are cast back so the
-  # generated code says shape = 17, not shape = "17".
-  list(type = "select", default = default, choices = choices, numeric = is.numeric(choices))
+  # generated code says shape = 17, not shape = "17". numeric = TRUE with an
+  # empty choice: "" means the package's own default (.width = c(0.66, 0.95)).
+  list(type = "select", default = default, choices = choices, numeric = numeric)
 }
 
 #' @noRd

@@ -732,7 +732,7 @@ test_that("chart types are grouped by purpose and each has a group", {
   ch <- .geom_choices()
   expect_null(ch$Other)  # every installed geom has a purpose
   all_geoms <- unlist(ch, use.names = FALSE)
-  expect_setequal(all_geoms, c(names(.geom_catalog()), names(.generic_geoms())))
+  expect_setequal(all_geoms, c(names(.geom_catalog()), names(.generic_geoms()), names(.ext_geoms())))
   expect_false(anyDuplicated(all_geoms) > 0)
   expect_identical(unname(ch$Relationship[1:3]), c("point", "jitter", "smooth"))
   opts <- .geom_select_options()

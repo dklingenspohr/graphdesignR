@@ -53,7 +53,7 @@
   if (isTRUE(layer$hidden)) return(.fmt_hidden_layer(layer))
   params <- .drop_defaults(.drop_empty(layer$params), .geom_defaults(layer$geom))
   args   <- c(.fmt_aes(layer$mapping), if (length(params)) .fmt_args(params))
-  paste0("geom_", layer$geom, "(", paste(args, collapse = ", "), ")")
+  paste0(.geom_fn(layer$geom)$name, "(", paste(args, collapse = ", "), ")")
 }
 
 #' @noRd
@@ -61,6 +61,11 @@
   # A hidden layer still trains the scales, so hiding it never moves the axes:
   # geom_blank() with the same stat and position draws nothing but keeps the
   # range. Only stat params pass, geom params (colour, size) would warn.
+  # ponytail: a hidden layer of another package keeps only the data range
+  # (its stat is not found by name without library()), slab overhang aside.
+  if (!is.null(.ext_geoms()[[layer$geom]])) {
+    return(paste0("geom_blank(", paste(c(.fmt_aes(layer$mapping), "show.legend = FALSE"), collapse = ", "), ")"))
+  }
   l      <- get(paste0("geom_", layer$geom), envir = asNamespace("ggplot2"))()
   snake  <- function(o, pre) tolower(gsub("([a-z0-9])([A-Z])", "\\1_\\2", sub(pre, "", class(o)[1])))
   stat   <- snake(l$stat, "^Stat")
@@ -244,7 +249,8 @@
 .geom_defaults <- function(geom) {
   # Only constant defaults can be compared: ggplot2 >= 4.0 derives most
   # aesthetics from the theme (from_theme()), those stay in the code if set.
-  fn    <- get(paste0("geom_", geom), envir = asNamespace("ggplot2"))
+  fn    <- .geom_fn(geom)$fun
+  if (is.null(fn)) return(list())
   vals  <- c(as.list(formals(fn)), as.list(fn()$geom$default_aes))
   const <- vapply(vals, \(v) is.atomic(v) && length(v) == 1, logical(1))
   vals[const]

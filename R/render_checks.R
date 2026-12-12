@@ -30,6 +30,11 @@
     # A hidden layer only keeps the axes; incomplete ones are left out of the code.
     if (isTRUE(layer$hidden)) next
 
+    ext <- .ext_geoms()[[layer$geom]]
+    if (!is.null(ext) && !requireNamespace(ext$pkg, quietly = TRUE)) {
+      return(sprintf("Cannot render: %s comes from the package %s. Install it with install.packages(\"%s\").",
+                     ext$label, ext$pkg, ext$pkg))
+    }
     # Reference lines take their position as a number in the layer card.
     pos <- c(hline = "yintercept", vline = "xintercept")[layer$geom]
     if (!is.na(pos) && is.null(layer$params[[pos]]) && is.null(mapping[[pos]])) {

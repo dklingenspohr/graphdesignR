@@ -133,6 +133,8 @@
              if (geom == "jitter") list(width = layer$position$width, height = layer$position$height))
   for (p in intersect(names(ctls), names(given))) {
     value <- given[[p]]
+    # Package defaults such as waiver() or .width = c(0.66, 0.95) have no control value.
+    if (!is.atomic(value) || length(value) != 1) next
     if (identical(ctls[[p]]$type, "select") && !(as.character(value) %in% ctls[[p]]$choices)) next
     value <- .ctl_value(ctls[[p]], value)
     if (!is.null(value)) out$params[[p]] <- value

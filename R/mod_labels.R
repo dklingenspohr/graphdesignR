@@ -313,7 +313,7 @@
   # from the installed ggplot2 once per geom.
   key <- paste0("stat_aes_", geom)
   if (!is.null(.gd_cache[[key]])) return(.gd_cache[[key]])
-  fn  <- get0(paste0("geom_", geom), envir = asNamespace("ggplot2"), mode = "function")
+  fn  <- .geom_fn(geom)$fun
   l   <- if (!is.null(fn)) tryCatch(suppressWarnings(fn()), error = function(e) NULL)
   d   <- if (!is.null(l)) l$stat$default_aes[intersect(names(l$stat$default_aes), .legend_aes())]
   out <- names(Filter(function(e) grepl("after_stat|stage", paste(deparse(e), collapse = "")), d))

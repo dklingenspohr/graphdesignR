@@ -191,3 +191,36 @@ test_that("reference lines take their position from a column", {
   spec$layers[[2]] <- .new_layer("hline")
   expect_match(.render_problem(spec, df), "or pick a column")
 })
+
+test_that("ggdist chart types write pkg:: calls and render", {
+  skip_if_not_installed("ggdist")
+  spec <- .new_spec("penguins")
+  spec$mapping <- list(x = "species", y = "body_mass")
+  spec$layers <- list(modifyList(.new_layer("halfeye"), list(params = list(adjust = 0.5, .width = 0.95, side = "both"))),
+                      .new_layer("dots"), .new_layer("slab"), .new_layer("pointinterval"))
+  code <- .spec_to_code(spec)
+  expect_match(code, 'ggdist::stat_halfeye(adjust = 0.5, .width = 0.95, side = "both")', fixed = TRUE)
+  expect_match(code, "ggdist::stat_dots()", fixed = TRUE)
+  expect_no_match(code, "library(", fixed = TRUE)
+  expect_null(.render_problem(spec, datasets::penguins))
+  attached <- "package:ggdist" %in% search()
+  expect_no_error(suppressWarnings(ggplot2::ggplot_build(.eval_code(code, datasets::penguins, "penguins"))))
+  expect_identical("package:ggdist" %in% search(), attached)  # nothing attached
+  # Package defaults stay out of the code; the select's "" is the default.
+  expect_null(.ctl_value(.ext_geoms()$halfeye$params$.width, ""))
+  expect_identical(.ctl_value(.ext_geoms()$halfeye$params$.width, "0.8"), 0.8)
+  # Import back, including the package default .width = c(0.66, 0.95).
+  p <- ggplot2::ggplot(datasets::penguins, ggplot2::aes(species, body_mass)) + ggdist::stat_halfeye(side = "both")
+  expect_no_warning(s2 <- .spec_from_ggplot(p, "penguins"))
+  expect_identical(s2$layers[[1]][c("geom", "params")], list(geom = "halfeye", params = list(side = "both")))
+  expect_true(all(c("halfeye", "slab", "dots", "pointinterval") %in% .geom_choices()$Distribution))
+})
+
+test_that("a chart type of a missing package says how to install it", {
+  local_mocked_bindings(.ext_geoms = function() list(fake = list(label = "Fake (nopkgx)", pkg = "nopkgx",
+                                                                  fn = "stat_fake", aes = "y", params = list())))
+  spec <- .init_spec("mtcars", mtcars)
+  spec$layers[[1]]$geom <- "fake"
+  expect_match(.render_problem(spec, mtcars), 'install.packages("nopkgx")', fixed = TRUE)
+  expect_match(.spec_to_code(spec), "nopkgx::stat_fake()", fixed = TRUE)
+})

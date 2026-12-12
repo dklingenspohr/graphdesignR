@@ -87,7 +87,12 @@ plots <- list(
   spoke          = ggplot(subset(grid, x %% 2 == 0 & y %% 2 == 0),
                           aes(x, y, angle = z, radius = 0.8)) + geom_spoke(),
   qq             = ggplot(mtcars, aes(sample = mpg)) + geom_qq(),
-  qq_line        = ggplot(mtcars, aes(sample = mpg)) + geom_qq() + geom_qq_line()
+  qq_line        = ggplot(mtcars, aes(sample = mpg)) + geom_qq() + geom_qq_line(),
+  # ggdist (Suggests): only drawn when it is installed
+  halfeye        = ggplot(boxes, aes(class, hwy)) + ggdist::stat_halfeye(),
+  slab           = ggplot(boxes, aes(class, hwy)) + ggdist::stat_slab(),
+  dots           = ggplot(boxes, aes(class, hwy)) + ggdist::stat_dots(),
+  pointinterval  = ggplot(boxes, aes(class, hwy)) + ggdist::stat_pointinterval()
 )
 
 # Axis text and titles only cost space at thumbnail size; the shape of the

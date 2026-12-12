@@ -194,7 +194,7 @@
     if (isTRUE(layer$hidden)) shiny::div(class = "gd-info mt-0", "This layer is hidden: it is not drawn, but the axes keep its range."),
     # Hovering an entry of the list shows an example plot beside it.
     shiny::div(class = "gd-geom",
-               shiny::selectizeInput(id("g"), .with_tip("Chart type", "geom", gg = paste0("geom_", layer$geom)),
+               shiny::selectizeInput(id("g"), .with_tip("Chart type", "geom", gg = .geom_fn(layer$geom)$name),
                                   choices = .geom_choices(), selected = layer$geom, width = "100%",
                                   options = .geom_select_options())),
     shiny::div(class = "gd-cols", lapply(aes$main, column)),
@@ -361,7 +361,8 @@
   titles <- c(size = "Size", shape = "Shape", linewidth = "Line width", linetype = "Line type",
               width = "Width", height = "Height", bins = "Bins", notch = "Notch",
               varwidth = "Width by group size", trim = "Trim tails", adjust = "Smoothness",
-              method = "Method", se = "Confidence band", check_overlap = "Hide overlapping text")
+              method = "Method", se = "Confidence band", check_overlap = "Hide overlapping text",
+              .width = "Interval", side = "Side", scale = "Height", justification = "Shift")
   if (!is.na(titles[p])) return(unname(titles[p]))
   x <- gsub("[._]", " ", p)
   paste0(toupper(substr(x, 1, 1)), substring(x, 2))

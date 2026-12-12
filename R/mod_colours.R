@@ -285,7 +285,7 @@
   # their colour. People only ever see "Colour".
   fill <- c("bar", "col", "histogram", "boxplot", "violin", "density", "area", "tile", "ribbon",
             "rect", "polygon", "raster", "hex", "bin_2d", "crossbar", "contour_filled",
-            "density_2d_filled", "dotplot")
+            "density_2d_filled", "dotplot", "halfeye", "slab", "dots")
   if (geom %in% fill) "fill" else "colour"
 }
 
