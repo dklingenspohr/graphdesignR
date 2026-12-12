@@ -57,6 +57,10 @@
   # A log axis cannot show 0 or less; ggplot2 fails with a cryptic message.
   for (a in c("x", "y")) {
     sc <- spec$scales[[a]]
+    col <- data[[.or_empty(spec$mapping[[a]])]]
+    if (is.null(sc$breaks) && !is.null(names(sc$labels)) && is.numeric(col)) {
+      return(sprintf("Cannot render: the %s axis has new names for categories, but %s holds numbers. Set Tick marks to Automatic under Axes.", a, spec$mapping[[a]]))
+    }
     if (isTRUE(sc$log) && any(sc$limits <= 0, na.rm = TRUE)) {
       return(sprintf("Cannot render: a logarithmic %s axis needs a range above 0. Change the range or untick Logarithmic under Axes.", a))
     }

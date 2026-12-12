@@ -77,17 +77,20 @@
           auto(shiny::numericInput(id("max"), NULL, value = lim[2]))
         ),
         shiny::div(id = id("free"), class = "gd-hint gd-under d-none mt-1", "Each panel uses its own range."),
+        shiny::checkboxInput(id("zoom"), shiny::tagList(.with_tip("Zoom only", "scale.zoom", gg = "coord_cartesian()"),
+                                                        shiny::span(class = "gd-hint ms-1", "keeps all data in boxes and trends")),
+                             value = isTRUE(sc$zoom)),
         shiny::checkboxInput(id("log"), shiny::tagList(.with_tip("Logarithmic", "scale.log", gg = "transform = \"log10\""),
                                                        shiny::span(class = "gd-hint ms-1", "for values from 1 to 1,000,000")),
                              value = isTRUE(sc$log)),
         row(.with_tip("Tick marks", "scale.breaks", gg = "breaks"),
             shiny::selectInput(id("marks"), NULL, width = "100%",
                                choices = c("Automatic" = "auto", "Custom\u2026" = "custom"),
-                               selected = if (is.null(sc$breaks)) "auto" else "custom")),
+                               selected = if (is.null(sc$breaks) && is.null(sc$labels)) "auto" else "custom")),
         shiny::conditionalPanel(
           sprintf("input['%s'] == 'custom'", id("marks")),
           shiny::textAreaInput(id("breaks"), NULL, value = .format_breaks(sc$breaks, sc$labels), rows = 3,
-                               width = "100%", placeholder = "1 = Low\n2 = Medium\n3 = High")
+                               width = "100%", placeholder = "1 = Low\n2 = Medium\nGER = Germany")
         ),
         .label_toolbar(ns, paste0(a, "_ticks"), spec$label_style),
         row(.with_tip("Tick labels", "axis.rot", gg = paste0("axis.text.", a, " angle")),
@@ -105,7 +108,7 @@
 }
 
 #' @noRd
-.mod_axes_server <- function(id, spec, resync = function() 0L) {
+.mod_axes_server <- function(id, spec, resync = function() 0L, datasets = list()) {
   .mod_labels_server(id, spec, resync, which = .label_rows("axes"))
   shiny::moduleServer(id, function(input, output, session) {
     edit <- function(fn) {
@@ -127,13 +130,25 @@
         lim <- c(.na_if_null(input[[id("min")]]), .na_if_null(input[[id("max")]]))
         set(a, limits = if (!all(is.na(lim))) as.numeric(lim))
       })
+      shiny::observeEvent(input[[id("zoom")]], ignoreInit = TRUE, {
+        set(a, zoom = if (isTRUE(input[[id("zoom")]])) TRUE)
+      })
       shiny::observeEvent(input[[id("log")]], ignoreInit = TRUE, {
         set(a, log = if (isTRUE(input[[id("log")]])) TRUE)
       })
       # Automatic drops the breaks but keeps the typed lines, so switching
       # back to Custom brings them back.
+      # On a category axis the lines rename values (GER = Germany); Custom
+      # starts with every category listed, so only the names need typing.
       shiny::observeEvent(list(input[[id("marks")]], input[[id("breaks")]]), ignoreInit = TRUE, {
-        b <- if (identical(input[[id("marks")]], "custom")) .parse_breaks(input[[id("breaks")]]) else list()
+        lv     <- .axis_levels(spec(), a, datasets)
+        custom <- identical(input[[id("marks")]], "custom")
+        if (custom && !is.null(lv) && !nzchar(trimws(.or_empty(input[[id("breaks")]])))) {
+          shiny::updateTextAreaInput(session, id("breaks"), value = paste(lv, "=", lv, collapse = "\n"))
+          return()
+        }
+        b <- if (!custom) list() else if (is.null(lv)) .parse_breaks(input[[id("breaks")]])
+             else list(labels = .parse_level_labels(input[[id("breaks")]], lv))
         set(a, breaks = b$breaks, labels = b$labels)
       })
       shiny::observeEvent(list(input[[id("rot")]], input[[id("deg")]]), ignoreInit = TRUE, {
@@ -201,7 +216,7 @@
   lim   <- sc$limits
   range <- if (is.null(lim)) "automatic range"
            else paste(ifelse(is.na(lim), "auto", format(lim)), collapse = " \u2013 ")
-  paste(c(title, range, if (isTRUE(sc$log)) "log"), collapse = ", ")
+  paste(c(title, range, if (isTRUE(sc$zoom) && !is.null(lim)) "zoom", if (isTRUE(sc$log)) "log"), collapse = ", ")
 }
 
 #' @noRd
@@ -269,7 +284,31 @@
 }
 
 #' @noRd
+.axis_levels <- function(spec, a, datasets) {
+  # The categories of the axis column, or NULL for a number or date axis.
+  # ponytail: capped at 100, an axis with more names nobody renames by hand
+  v <- datasets[[spec$data_name]][[.or_empty(spec$mapping[[a]])]]
+  if (is.null(v) || is.numeric(v) || inherits(v, c("Date", "POSIXt"))) return(NULL)
+  lv <- if (is.factor(v)) levels(v) else sort(unique(as.character(v)))
+  utils::head(lv, 100)
+}
+
+#' @noRd
+.parse_level_labels <- function(text, levels) {
+  # "value = name" per line; only values of the axis that get a different
+  # name are kept, so an untouched list writes no code.
+  lines <- trimws(strsplit(.or_empty(text), "\n", fixed = TRUE)[[1]])
+  lines <- lines[grepl("=", lines)]
+  value <- trimws(sub("=.*", "", lines))
+  label <- trimws(sub("^[^=]*=", "", lines))
+  keep  <- value %in% levels & nzchar(label) & label != value
+  if (!any(keep)) return(NULL)
+  structure(label[keep], names = value[keep])
+}
+
+#' @noRd
 .format_breaks <- function(breaks, labels = NULL) {
+  if (is.null(breaks) && !is.null(names(labels))) return(paste(names(labels), "=", labels, collapse = "\n"))
   if (is.null(breaks)) return("")
   paste(if (is.null(labels)) breaks else paste(breaks, "=", labels), collapse = "\n")
 }

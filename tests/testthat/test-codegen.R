@@ -127,3 +127,48 @@ test_that("a hidden layer keeps the axes as geom_blank()", {
   spec$layers <- list(.new_layer("point"), modifyList(.new_layer("hline"), list(hidden = TRUE)))
   expect_no_match(.spec_to_code(spec), "geom_blank", fixed = TRUE)
 })
+
+test_that("zoom writes coord_cartesian and keeps the data", {
+  spec <- .init_spec("mtcars", mtcars)
+  spec$scales$y <- list(limits = c(NA, 25), zoom = TRUE)
+  code <- .spec_to_code(spec)
+  expect_match(code, "coord_cartesian(ylim = c(NA, 25))", fixed = TRUE)
+  expect_no_match(code, "scale_y_continuous", fixed = TRUE)
+  spec$coord$type <- "flip"
+  expect_match(.spec_to_code(spec), "coord_flip(ylim = c(NA, 25))", fixed = TRUE)
+  # A box plot's statistics stay those of all data when zoomed.
+  spec$coord$type <- "cartesian"
+  spec$data_name <- "mpg"
+  spec$mapping <- list(x = "drv", y = "hwy")
+  spec$layers[[1]]$geom <- "boxplot"
+  med <- function(s) ggplot2::ggplot_build(.eval_code(.spec_to_code(s), ggplot2::mpg, "mpg"))$data[[1]]$middle
+  full <- spec; full$scales <- list()
+  expect_equal(med(spec), med(full))
+})
+
+test_that("category names write scale_x_discrete", {
+  spec <- .init_spec("mpg", ggplot2::mpg)
+  spec$mapping <- list(x = "drv", y = "hwy")
+  spec$scales$x <- list(labels = c(f = "Front", `4` = "4WD"))
+  code <- .spec_to_code(spec)
+  expect_match(code, 'scale_x_discrete(labels = c(f = "Front", "4" = "4WD"))', fixed = TRUE)
+  p <- ggplot2::ggplot_build(.eval_code(code, ggplot2::mpg, "mpg"))
+  expect_identical(as.vector(p$layout$panel_params[[1]]$x$get_labels()), c("4WD", "Front", "r"))
+  expect_identical(.parse_level_labels("f = Front\n4 = 4WD\nr = r\nzz = Nope", c("4", "f", "r")),
+                   c(f = "Front", `4` = "4WD"))
+  expect_identical(.format_breaks(NULL, c(f = "Front")), "f = Front")
+  expect_identical(.axis_levels(spec, "x", list(mpg = ggplot2::mpg)), c("4", "f", "r"))
+  expect_null(.axis_levels(spec, "y", list(mpg = ggplot2::mpg)))
+  # Numbers on the axis again: explained instead of a ggplot2 error.
+  spec$mapping$x <- "displ"
+  expect_match(.render_problem(spec, ggplot2::mpg), "new names for categories")
+})
+
+test_that("zoom and category names import", {
+  p <- ggplot2::ggplot(ggplot2::mpg, ggplot2::aes(drv, hwy)) + ggplot2::geom_boxplot() +
+    ggplot2::scale_x_discrete(labels = c(f = "Front")) + ggplot2::coord_cartesian(ylim = c(10, 30))
+  expect_no_warning(spec <- .spec_from_ggplot(p, "mpg"))
+  expect_identical(spec$scales$x$labels, c(f = "Front"))
+  expect_identical(spec$scales$y, list(limits = c(10, 30), zoom = TRUE))
+  expect_match(.spec_to_code(spec), "coord_cartesian(ylim = c(10, 30))", fixed = TRUE)
+})

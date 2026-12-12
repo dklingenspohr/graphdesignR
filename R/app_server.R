@@ -64,7 +64,7 @@
     .mod_layer_server("layer", spec, datasets, sel, resync)
     .mod_colours_server("colours", spec, datasets, sel, resync)
     .mod_facet_server("facet", spec, datasets)
-    .mod_axes_server("axes", spec, resync)
+    .mod_axes_server("axes", spec, resync, datasets)
     .mod_style_server("style", spec, resync)
     .mod_text_server("text", spec, resync)
 

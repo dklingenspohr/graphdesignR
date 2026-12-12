@@ -20,7 +20,7 @@
   parts <- c(head,
              vapply(spec$layers, .fmt_layer, character(1)),
              .fmt_scales(spec$scales),
-             .fmt_coord(spec$coord),
+             .fmt_coord(spec$coord, spec$scales),
              .fmt_facet(spec$facet),
              .fmt_labs(spec$labs),
              .fmt_theme(spec$theme, spec$label_style))
@@ -146,7 +146,14 @@
   }
   for (a in intersect(c("x", "y"), names(scales))) {
     s    <- scales[[a]]
-    args <- .drop_empty(list(breaks = s$breaks, labels = s$labels, limits = s$limits))
+    # Category axes: new names for some values, c(GER = "Germany").
+    if (is.null(s$breaks) && !is.null(names(s$labels))) {
+      out <- c(out, sprintf("scale_%s_discrete(labels = %s)", a, deparse1(s$labels)))
+      next
+    }
+    # Zoomed limits belong to the coordinate system (see .fmt_coord).
+    args <- .drop_empty(list(breaks = s$breaks, labels = s$labels,
+                             limits = if (!isTRUE(s$zoom)) s$limits))
     log  <- isTRUE(s$log)
     # A bare log axis has its own short form people know: scale_x_log10().
     if (length(args)) {
@@ -160,8 +167,20 @@
 }
 
 #' @noRd
-.fmt_coord <- function(coord) {
-  switch(coord$type, flip = "coord_flip()", polar = "coord_polar()", character(0))
+.fmt_coord <- function(coord, scales = list()) {
+  # Zoom: limits in coord_cartesian() only crop the view, every value still
+  # counts (box plots, trend lines); scale limits would drop the rest.
+  # coord_polar() has no such limits, there the range is ignored.
+  zoom <- list()
+  for (a in c("x", "y")) {
+    s <- scales[[a]]
+    if (isTRUE(s$zoom) && !is.null(s$limits)) zoom[[paste0(a, "lim")]] <- s$limits
+  }
+  args <- if (length(zoom)) .fmt_args(zoom) else ""
+  switch(coord$type,
+         flip  = paste0("coord_flip(", args, ")"),
+         polar = "coord_polar()",
+         if (length(zoom)) paste0("coord_cartesian(", args, ")") else character(0))
 }
 
 #' @noRd

@@ -51,6 +51,13 @@
     spec[names(part$spec)] <- part$spec
     skipped <- c(skipped, part$skipped)
   }
+  # coord_cartesian(xlim = ...) is a zoom: the range plus Zoom only.
+  if (spec$coord$type %in% c("cartesian", "flip")) {
+    for (a in c("x", "y")) {
+      lim <- p$coordinates$limits[[a]]
+      if (is.numeric(lim)) spec$scales[[a]] <- modifyList(.or_default(spec$scales[[a]], list()), list(limits = lim, zoom = TRUE))
+    }
+  }
   # scale_y_continuous(name = NULL) removes the axis title, as labs(y = "").
   for (s in p$scales$scales) {
     a <- s$aesthetics[1]
@@ -60,6 +67,9 @@
   # can end up on a text column, which would stop the plot from drawing.
   for (a in intersect(c("x", "y"), names(spec$scales))) {
     col <- spec$mapping[[a]]
+    sc  <- spec$scales[[a]]
+    # New category names (scale_x_discrete) belong on a text column.
+    if (is.null(sc$breaks) && !is.null(names(sc$labels))) next
     if (is.character(col) && !is.na(col) && !is.numeric(p$data[[col]])) {
       spec$scales[[a]] <- NULL
       skipped <- c(skipped, sprintf("%s scale (continuous, but %s is not numeric)", a, col))
@@ -295,6 +305,13 @@
         used <- c(used, "labels")
       }
       if (length(sc)) out[[a]] <- sc
+    } else if (a %in% c("x", "y") && inherits(s, "ScaleDiscretePosition")) {
+      # New names for categories, c(GER = "Germany"); anything else stays out.
+      labs <- tryCatch(eval(args$labels, baseenv()), error = function(e) NULL)
+      if (is.character(labs) && !is.null(names(labs))) {
+        out[[a]] <- list(labels = labs)
+        used <- "labels"
+      }
     } else if (a %in% c("x", "y") && inherits(s, "ScaleContinuousPosition")) {
       tr   <- s$get_transformation()$name
       sc   <- list(limits = if (is.numeric(s$limits)) as.numeric(s$limits),
@@ -320,8 +337,9 @@
   # Exact class: CoordFlip and CoordFixed inherit from CoordCartesian.
   type <- switch(class(coord)[1], CoordCartesian = "cartesian", CoordFlip = "flip",
                  CoordPolar = "polar", NULL)
+  # Limits of cartesian and flip are the Zoom only ranges (see .spec_from_ggplot).
   skipped <- if (is.null(type)) "coordinate system"
-             else if (length(.drop_empty(coord$limits))) "coordinate limits (zoom)"
+             else if (type == "polar" && length(.drop_empty(coord$limits))) "coordinate limits (zoom)"
   list(spec = list(coord = list(type = .or_default(type, "cartesian"))), skipped = skipped)
 }
 

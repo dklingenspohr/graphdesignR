@@ -767,3 +767,22 @@ test_that("bin_2d and hex get bins and binwidth fields", {
   s$layers[[1]]$params <- list()
   expect_match(.spec_to_code(s), "geom_bin_2d()", fixed = TRUE)
 })
+
+test_that("axes: zoom and renaming categories", {
+  s <- .init_spec("mpg", ggplot2::mpg)
+  s$mapping <- list(x = "drv", y = "hwy")
+  spec <- shiny::reactiveVal(s)
+  shiny::testServer(.mod_axes_server, args = list(spec = spec, datasets = list(mpg = ggplot2::mpg)), {
+    session$flushReact()
+    session$setInputs(y_min = 15, y_max = 30, y_zoom = TRUE)
+    expect_match(.spec_to_code(spec()), "coord_cartesian(ylim = c(15, 30))", fixed = TRUE)
+    expect_identical(.axis_summary("y", spec()), "hwy, 15 \u2013 30, zoom")
+    # Custom on a category axis lists the categories; an untouched list adds nothing.
+    session$setInputs(x_marks = "custom", x_breaks = "")
+    expect_null(spec()$scales$x)
+    session$setInputs(x_breaks = "4 = 4\nf = Front\nr = r")
+    expect_identical(spec()$scales$x$labels, c(f = "Front"))
+    session$setInputs(x_marks = "auto")
+    expect_null(spec()$scales$x)
+  })
+})
