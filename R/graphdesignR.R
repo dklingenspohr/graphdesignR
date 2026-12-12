@@ -29,7 +29,7 @@
 #' }
 #'
 #' The generated code only needs \code{library(ggplot2)} and the data to run.
-#' Press \strong{Save and Exit as ggplot} (or \strong{PNG}) below the plot, or
+#' Press \strong{Save and Exit as ggplot} (or \strong{PNG}, \strong{SVG}) below the plot, or
 #' close the app window, to return to R with the finished plot. Press Esc in the console to quit without a result.
 #'
 #' @section The app:
@@ -64,16 +64,18 @@
 #' They are listed in a warning when the app starts.
 #'
 #' @param x Data frame or ggplot object to start from, or \code{NULL} to
-#'    choose from example datasets inside the app. Default \code{NULL}.
+#'    choose inside the app from the data frames in your workspace and
+#'    example datasets. Default \code{NULL}.
 #' @return The finished plot as a ggplot object once the app is
 #'    closed with Save and Exit or by closing its window; \code{NULL} if the
 #'    plot cannot be built. Assign it to keep it:
 #'    \code{p <- graphdesignR(mtcars)}. Called without assignment, the plot is
 #'    printed and stays available as \code{.Last.value} until the next
 #'    command: \code{p <- .Last.value}. To keep it small, its data holds only
-#'    the columns the plot uses. With Save and Exit as PNG, the PNG image at
-#'    the preview size (double pixel density) as raw bytes of class
-#'    \code{graphdesignR_png}; save it with \code{writeBin(as.vector(p), "plot.png")}.
+#'    the columns the plot uses. With Save and Exit as PNG or SVG, the
+#'    file at the preview size (PNG at double pixel density) as raw bytes of
+#'    class \code{graphdesignR_file}; save it with
+#'    \code{writeBin(as.vector(p), "plot.png")} (or \code{.svg}).
 #' @examples
 #' if (interactive()) {
 #'   graphdesignR()
@@ -97,7 +99,9 @@ graphdesignR <- function(x = NULL) {
   # possible when a plain object name was passed in.
   arg       <- substitute(x)
   data_name <- if (is.name(arg)) as.character(arg) else "data"
-  datasets  <- if (is.null(x)) .example_datasets() else structure(list(x), names = data_name)
+  # Without data, the caller's own data frames come first, then the examples.
+  datasets  <- if (is.null(x)) c(.env_datasets(parent.frame()), .example_datasets())
+               else structure(list(x), names = data_name)
   .returned(.run_app(datasets, picker = is.null(x)))
 }
 
@@ -106,7 +110,15 @@ graphdesignR <- function(x = NULL) {
   # R cannot tell whether the call is assigned. So the result is visible
   # (unassigned, the plot is drawn and can be exported from there) and a
   # message says how to keep it: .Last.value holds it until the next command.
-  if (!is.null(p)) message("Plot returned. Not assigned? Run p <- .Last.value now to keep it.")
+  if (is.null(p)) return(p)
+  if (inherits(p, "graphdesignR_file")) {
+    # A file, not a ggplot: ggsave() cannot take it, writeBin() saves it.
+    type <- attr(p, "type")
+    message(sprintf("\n%s file returned. Not assigned? Run p <- .Last.value now to keep it.\n\nSave it with writeBin(as.vector(p), \"plot.%s\").",
+                    toupper(type), type))
+  } else {
+    message("\nPlot returned. Not assigned? Run p <- .Last.value now to keep it.\n\nSave it with ggplot2::ggsave(\"plot.png\", p).")
+  }
   p
 }
 
@@ -136,6 +148,15 @@ graphdesignR <- function(x = NULL) {
 .is_ggplot <- function(x) {
   # ggplot2 >= 4.0 objects are S7 ("ggplot2::ggplot"), older ones S3 ("ggplot").
   inherits(x, c("ggplot", "ggplot2::ggplot"))
+}
+
+#' @noRd
+.env_datasets <- function(env) {
+  # Data frames in the caller's environment (the workspace, usually), read
+  # only. An example of the same name is shadowed there too, so the user's
+  # object wins and the code still runs as shown.
+  objs <- mget(ls(env), envir = env, inherits = FALSE)
+  Filter(is.data.frame, objs)
 }
 
 #' @noRd

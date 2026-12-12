@@ -639,16 +639,20 @@ test_that("the returned plot is the ggplot of the current spec", {
   expect_null(.plot_from_spec(spec, list(mtcars = mtcars)))
 })
 
-test_that("the PNG return is a real PNG at double the preview size", {
-  p   <- .plot_from_spec(.init_spec("mtcars", mtcars), list(mtcars = mtcars))
-  png <- .plot_to_png(p, 300, 200)
-  expect_s3_class(png, "graphdesignR_png")
+test_that("the PNG and SVG returns are real files at the preview size", {
+  p <- ggplot2::ggplot(mtcars, ggplot2::aes(wt, mpg)) + ggplot2::geom_point()
+  png <- .plot_to_file(p, 300, 200, "png")
+  expect_s3_class(png, c("graphdesignR_png", "graphdesignR_file"))
   expect_identical(as.integer(png[2:4]), utf8ToInt("PNG"))
   expect_identical(c(attr(png, "width"), attr(png, "height")), c(600, 400))
-  expect_output(print(png), "PNG image, 600 x 400 px")
+  expect_output(print(png), "PNG file, 600 x 400 px")
   f <- tempfile(fileext = ".png")
   writeBin(as.vector(png), f)
   expect_identical(readBin(f, "raw", 8), as.vector(png)[1:8])
+  expect_output(print(.plot_to_file(p, 360, 216, "svg")), "SVG file, 5.0 x 3.0 in")
+  svg <- .plot_to_file(p, 300, 200, "svg")
+  expect_match(rawToChar(as.vector(svg)[1:200]), "<svg", fixed = TRUE)
+  expect_output(print(svg), "plot.svg")
 })
 
 test_that("legend titles, legend text style and direction reach the code", {
@@ -785,4 +789,14 @@ test_that("axes: zoom and renaming categories", {
     session$setInputs(x_marks = "auto")
     expect_null(spec()$scales$x)
   })
+})
+
+test_that("the dataset picker offers the caller's data frames first", {
+  env <- new.env()
+  env$my_df <- data.frame(a = 1:3)
+  env$not_df <- 1:3
+  expect_identical(names(.env_datasets(env)), "my_df")
+  ch <- .dataset_choices(c("my_df", names(.example_datasets())))
+  expect_identical(names(ch), c("Your Workspace", "Examples"))
+  expect_identical(.dataset_choices(names(.example_datasets())), names(.example_datasets()))
 })

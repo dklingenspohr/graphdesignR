@@ -8,7 +8,8 @@ graphdesignR(x = NULL)
 }
 \arguments{
 \item{x}{Data frame or ggplot object to start from, or \code{NULL} to
-choose from example datasets inside the app. Default \code{NULL}.}
+choose inside the app from the data frames in your workspace and
+example datasets. Default \code{NULL}.}
 }
 \value{
 The finished plot as a ggplot object once the app is
@@ -17,9 +18,10 @@ plot cannot be built. Assign it to keep it:
 \code{p <- graphdesignR(mtcars)}. Called without assignment, the plot is
 printed and stays available as \code{.Last.value} until the next
 command: \code{p <- .Last.value}. To keep it small, its data holds only
-the columns the plot uses. With Save and Exit as PNG, the PNG image at
-the preview size (double pixel density) as raw bytes of class
-\code{graphdesignR_png}; save it with \code{writeBin(as.vector(p), "plot.png")}.
+the columns the plot uses. With Save and Exit as PNG or SVG, the
+file at the preview size (PNG at double pixel density) as raw bytes of
+class \code{graphdesignR_file}; save it with
+\code{writeBin(as.vector(p), "plot.png")} (or \code{.svg}).
 }
 \description{
 Launch a Shiny app in which a ggplot2 graphic is built and styled with
@@ -41,7 +43,7 @@ imported.
 }
 
 The generated code only needs \code{library(ggplot2)} and the data to run.
-Press \strong{Save and Exit as ggplot} (or \strong{PNG}) below the plot, or
+Press \strong{Save and Exit as ggplot} (or \strong{PNG}, \strong{SVG}) below the plot, or
 close the app window, to return to R with the finished plot. Press Esc in the console to quit without a result.
 }
 \section{The app}{

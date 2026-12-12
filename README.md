@@ -68,8 +68,9 @@ Press **Save and Exit as ggplot** (or close the window) and `graphdesignR()`
 returns the finished plot as a ggplot object: `p <- graphdesignR(mtcars)`
 keeps it. Forgot the `p <-`? The plot is printed, and `p <- .Last.value`
 right afterwards still keeps it. It holds only the columns it uses, so even a plot of a very large
-dataset stays small. **PNG** returns the plot as a PNG image at the preview
-size instead; save it with `writeBin(as.vector(p), "plot.png")`.
+dataset stays small. **PNG** or **SVG** return the plot as that file
+at the preview size instead; save it with `writeBin(as.vector(p), "plot.png")`
+(or `.svg`).
 
 ## Starting from an existing plot
 

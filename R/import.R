@@ -55,7 +55,7 @@
   if (spec$coord$type %in% c("cartesian", "flip")) {
     for (a in c("x", "y")) {
       lim <- p$coordinates$limits[[a]]
-      if (is.numeric(lim)) spec$scales[[a]] <- modifyList(.or_default(spec$scales[[a]], list()), list(limits = lim, zoom = TRUE))
+      if (is.numeric(lim)) spec$scales[[a]] <- utils::modifyList(.or_default(spec$scales[[a]], list()), list(limits = lim, zoom = TRUE))
     }
   }
   # scale_y_continuous(name = NULL) removes the axis title, as labs(y = "").

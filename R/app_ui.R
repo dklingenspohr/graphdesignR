@@ -22,7 +22,7 @@
       # Always shown, no collapse button (User 2026-12-12).
       open = "always",
       if (picker) shiny::selectInput("dataset", .with_tip("Dataset", "dataset"),
-                                     choices = names(datasets)),
+                                     choices = .dataset_choices(names(datasets))),
       # Six menus in the order people work: which layers, what the chosen
       # layer shows, how groups differ, how values are read, what is written
       # around it, how it looks.
@@ -147,7 +147,8 @@
         class = "d-flex gap-1 align-items-center",
         shiny::span(class = "gd-hint me-1", "Save and Exit as"),
         shiny::actionButton("done", "ggplot", class = "btn-sm btn-primary"),
-        shiny::actionButton("done_png", "PNG", class = "btn-sm btn-outline-primary")
+        shiny::actionButton("done_png", "PNG", class = "btn-sm btn-outline-primary"),
+        shiny::actionButton("done_svg", "SVG", class = "btn-sm btn-outline-primary")
       )
     ),
     # Absolute above the bar: opening overlays the preview instead of
@@ -412,6 +413,15 @@
        that comes and goes shifts the whole sidebar sideways on every switch */
     .bslib-sidebar-layout > .sidebar { overflow-y: scroll; }  }
   "
+}
+
+#' @noRd
+.dataset_choices <- function(nms) {
+  # The user's own data first, as its own group, when there is any.
+  ex  <- intersect(nms, names(.example_datasets()))
+  own <- setdiff(nms, ex)
+  if (!length(own)) return(nms)
+  list("Your Workspace" = as.list(own), "Examples" = as.list(ex))
 }
 
 # nolint end

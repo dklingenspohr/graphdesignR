@@ -102,4 +102,7 @@ test_that("the returned plot is visible and the message tells how to keep it", {
   expect_message(out <- withVisible(.returned(42)), "p <- .Last.value")
   expect_true(out$visible)
   expect_silent(.returned(NULL))
+  expect_message(.returned(42), "ggsave", fixed = TRUE)
+  f <- structure(as.raw(1:3), class = c("graphdesignR_png", "graphdesignR_file"), type = "png")
+  expect_message(.returned(f), 'writeBin(as.vector(p), "plot.png")', fixed = TRUE)
 })

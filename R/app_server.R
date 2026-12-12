@@ -109,17 +109,18 @@
     # Save and Exit (as ggplot or PNG), or closing the window, ends runApp()
     # with the current plot as its value, so p <- graphdesignR() keeps it.
     # CRAN policy: a package must not write into the user's workspace itself.
-    finish <- function(as_png) {
+    finish <- function(type = "ggplot") {
       p <- .plot_from_spec(spec(), datasets)
       if (is.null(p)) {
         shiny::showNotification("The plot has an error; fix it first or close the window.", type = "error")
         return()
       }
-      if (as_png) p <- .plot_to_png(p, .clamp_px(input$plot_w, 700), .clamp_px(input$plot_h, 450))
+      if (type != "ggplot") p <- .plot_to_file(p, .clamp_px(input$plot_w, 700), .clamp_px(input$plot_h, 450), type)
       shiny::stopApp(p)
     }
-    shiny::observeEvent(input$done,     finish(FALSE))
-    shiny::observeEvent(input$done_png, finish(TRUE))
+    shiny::observeEvent(input$done,     finish())
+    shiny::observeEvent(input$done_png, finish("png"))
+    shiny::observeEvent(input$done_svg, finish("svg"))
     session$onSessionEnded(function() {
       if (shiny::isRunning()) shiny::stopApp(.plot_from_spec(shiny::isolate(spec()), datasets))
     })
@@ -357,31 +358,39 @@
 }
 
 #' @noRd
-.plot_to_png <- function(p, width, height) {
-  # The PNG file itself as raw bytes: no extra package. The class keeps the
-  # console from printing the bytes; writeBin() needs as.vector() to drop it. Preview size at double pixel density, so it looks like the
-  # preview but stays sharp.
-  f <- tempfile(fileext = ".png")
+.plot_to_file <- function(p, width, height, type = "png") {
+  # The file itself as raw bytes, from base R devices: no extra package. The
+  # class keeps the console from printing the bytes; writeBin() needs
+  # as.vector() to drop it. Preview size: PNG at double pixel density, so it
+  # looks like the preview but stays sharp; SVG in inches at 72 px per inch,
+  # the preview's own scale, so text keeps its size.
+  f <- tempfile(fileext = paste0(".", type))
   on.exit(unlink(f))
-  grDevices::png(f, width = width * 2, height = height * 2, res = 144)
+  switch(type,
+         png = grDevices::png(f, width = width * 2, height = height * 2, res = 144),
+         svg = grDevices::svg(f, width = width / 72, height = height / 72))
   suppressWarnings(print(p))
   grDevices::dev.off()
-  structure(readBin(f, "raw", file.size(f)), class = "graphdesignR_png",
-            width = width * 2, height = height * 2)
+  px <- if (type == "png") 2 else 1
+  structure(readBin(f, "raw", file.size(f)), class = c(paste0("graphdesignR_", type), "graphdesignR_file"),
+            type = type, width = width * px, height = height * px)
 }
 
-#' Print a plot returned as PNG
+#' Print a plot returned as a file
 #'
-#' Shows what the PNG returned by \code{graphdesignR()} holds and how to save
-#' it, instead of printing its bytes.
+#' Shows what the PNG or SVG returned by \code{graphdesignR()} holds and
+#' how to save it, instead of printing its bytes.
 #'
-#' @param x Object of class \code{graphdesignR_png}.
+#' @param x Object of class \code{graphdesignR_file}.
 #' @param ... Ignored.
 #' @return \code{x}, invisibly.
 #' @export
-print.graphdesignR_png <- function(x, ...) {
-  cat(sprintf("PNG image, %d x %d px, %.0f KB.\nSave it with writeBin(as.vector(p), \"plot.png\"), p being this object.\n",
-              attr(x, "width"), attr(x, "height"), length(x) / 1024))
+print.graphdesignR_file <- function(x, ...) {
+  type <- attr(x, "type")
+  size <- if (type == "png") sprintf("%d x %d px", attr(x, "width"), attr(x, "height"))
+          else sprintf("%.1f x %.1f in", attr(x, "width") / 72, attr(x, "height") / 72)
+  cat(sprintf("%s file, %s, %.0f KB.\n\nSave it with writeBin(as.vector(p), \"plot.%s\"), p being this object.\n",
+              toupper(type), size, length(x) / 1024, type))
   invisible(x)
 }
 
