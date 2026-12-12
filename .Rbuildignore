@@ -10,3 +10,5 @@
 ^User Test$
 ^data-raw$
 ^Rplots\.pdf$
+^codecov\.yml$
+^\.github$

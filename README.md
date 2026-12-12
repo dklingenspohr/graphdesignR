@@ -1,5 +1,9 @@
 # graphdesignR
 
+<!-- badges: start -->
+[![Codecov test coverage](https://codecov.io/gh/dklingenspohr/graphdesignR/graph/badge.svg)](https://app.codecov.io/gh/dklingenspohr/graphdesignR)
+<!-- badges: end -->
+
 R package to facilitate the design of publication-ready 'ggplot2' graphics.
 
 The goal of the graphdesignR package is to provide an interactive
