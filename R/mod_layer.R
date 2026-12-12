@@ -1,11 +1,11 @@
-# graphdesignR chart module - one card per layer with chart type, columns and look
+# graphdesignR geom module - chart type, columns and look of the chosen layer
 # Dennis Klingenspohr, 2026
 # nolint start
 
 # ============================================================================ #
 # Layer Module                                                                 #
 # ---------------------------------------------------------------------------- #
-# writes spec$layers and the plot's x/y mapping: add, remove, reorder, edit    #
+# writes the chosen layer and the plot's x/y mapping                           #
 # ============================================================================ #
 
 #' @noRd
@@ -17,33 +17,25 @@
   shiny::addResourcePath("gd-www", system.file("www", package = "graphdesignR"))
   shiny::tagList(
     shiny::tags$img(id = "gd-geom-preview", alt = "", onerror = "this.style.display = 'none';"),
-    # The stack is the accordion parent: opening one card closes the others.
-    shiny::div(id = ns("stack"), shiny::uiOutput(ns("layers"))),
-    .with_tip(shiny::actionButton(ns("add"), class = "gd-add w-100",
-                                  shiny::tagList(shiny::div(shiny::icon("plus"), "Add layer"),
-                                                 shiny::div(class = "gd-hint", "e.g. a trend line over points"))),
-              "layer.add")
+    shiny::uiOutput(ns("layers"))
   )
 }
 
 #' @noRd
-.mod_layer_server <- function(id, spec, datasets, resync = function() 0L) {
+.mod_layer_server <- function(id, spec, datasets, sel = function() 1L, resync = function() 0L) {
   shiny::moduleServer(id, function(input, output, session) {
-    # Layer cards are rebuilt only when the stack's shape changes (count,
-    # geoms, data); a rebuild on every param change would reset the slider
-    # being dragged. open = the card shown expanded after a rebuild; moves
-    # bump `stack` because swapping two point layers keeps the geom list.
-    open  <- shiny::reactiveVal(1L)
+    # The chosen layer's controls are rebuilt only when the stack's shape
+    # changes (count, geoms, data, chosen layer); a rebuild on every param
+    # change would reset the slider being dragged. stack is bumped to force
+    # a rebuild, see the first-report check.
     stack <- shiny::reactiveVal(0L)
     shape <- shiny::reactiveVal(NULL)
-    restack <- function(i) {
-      open(i)
-      stack(shiny::isolate(stack()) + 1L)
-    }
+    restack <- function() stack(shiny::isolate(stack()) + 1L)
     shiny::observe({
       s   <- spec()
       key <- list(geoms = vapply(s$layers, `[[`, character(1), "geom"), data = s$data_name,
-                  stack = stack(), resync = resync())
+                  hidden = vapply(s$layers, function(l) isTRUE(l$hidden), logical(1)),
+                  sel = min(sel(), length(s$layers)), stack = stack(), resync = resync())
       if (!identical(key, shiny::isolate(shape()))) shape(key)
     })
 
@@ -54,9 +46,7 @@
       s    <- shiny::isolate(spec())
       data <- datasets[[s$data_name]]
       built <<- s[c("mapping", "layers")]
-      lapply(seq_along(s$layers), function(i) {
-        .layer_card(session$ns, i, s, data, identical(shiny::isolate(open()), i))
-      })
+      .layer_card(session$ns, shape()$sel, s, data)
     })
 
     # Inputs carry the layer index in their id. Observers are made once per
@@ -74,7 +64,7 @@
         # the new card: build once more, from the current spec.
         v <- input[[id]]
         if (is.character(v) && length(v) == 1 && endsWith(v, "@init")) {
-          if (!identical(spec()[c("mapping", "layers")], built)) restack(open())
+          if (!identical(spec()[c("mapping", "layers")], built)) restack()
           return()
         }
         handler(v)
@@ -95,15 +85,7 @@
         i <- i
         watch(paste0("g", i), function(v) edit(i, function(s) {
           if (identical(s$layers[[i]]$geom, v)) return(NULL)
-          open(i)
           .switch_geom(s, i, v)
-        }))
-        watch(paste0("up", i),   function(v) edit(i, function(s) .move_layer(s, i, i - 1L, restack)))
-        watch(paste0("down", i), function(v) edit(i, function(s) .move_layer(s, i, i + 1L, restack)))
-        watch(paste0("del", i),  function(v) edit(i, function(s) {
-          if (length(s$layers) == 1) return(NULL)
-          restack(max(1L, i - 1L))
-          .delete_layer(s, i)
         }))
         for (a in .card_aes()) local({
           a <- a
@@ -135,16 +117,9 @@
       })
     })
 
-    shiny::observeEvent(input$add, {
-      s <- spec()
-      s$layers <- c(s$layers, list(.new_layer("point")))
-      restack(length(s$layers))
-      spec(s)
-    })
-
-    # Live state the cards cannot rebuild for: red outline and "or ..."
-    # hint while a needed column is empty, each card's one-line summary,
-    # and the "(same as layer 1: displ)" entry when layer 1 changes column.
+    # Live state the controls cannot rebuild for: red outline and "or ..."
+    # hint while a needed column is empty, and the "(same as layer 1: displ)"
+    # entry when layer 1 changes column.
     # A rebuilt stack starts with fresh choices, so the cache is cleared.
     sent <- new.env(parent = emptyenv())
     last <- NULL
@@ -158,7 +133,6 @@
       data    <- datasets[[s$data_name]]
       badges  <- list()
       classes <- list()
-      texts   <- list()
       for (i in seq_along(s$layers)) {
         st <- .layer_state(s, i)
         for (a in .card_aes()) {
@@ -177,34 +151,26 @@
             sent[[sid]] <- ch
           }
         }
-        texts[[i]] <- list(id = session$ns(paste0("sum", i)), text = .layer_summary(s, i))
       }
       session$sendCustomMessage("gd-required", badges)
-      session$sendCustomMessage("gd-ui", list(classes = classes, text = texts))
+      session$sendCustomMessage("gd-ui", list(classes = classes))
     })
   })
 }
 
 # ============================================================================ #
-# Layer Card Builder                                                           #
+# Layer Controls Builder                                                       #
 # ---------------------------------------------------------------------------- #
-# collapsible card: chart type, columns, look and the rarely needed rest       #
+# chart type, columns, look and the rarely needed rest of one layer            #
 # ============================================================================ #
 
 #' @noRd
-.layer_card <- function(ns, i, s, data, open) {
-  n     <- length(s$layers)
+.layer_card <- function(ns, i, s, data) {
   layer <- s$layers[[i]]
   info  <- .geom_info(layer$geom)
   id    <- function(x) ns(paste0(x, i))
-  body  <- id("body")
   st    <- .layer_state(s, i)
   aes   <- .layer_aes(layer$geom, names(st$map))
-  thumb <- function(cls) {
-    shiny::tags$img(class = cls, alt = "", src = paste0("gd-www/geoms/", layer$geom, ".png"),
-                    onerror = "this.style.visibility = 'hidden';")
-  }
-  toggle <- list(`data-bs-toggle` = "collapse", `data-bs-target` = paste0("#", body))
 
   # Label left, select right; layer 1 edits the plot's mapping, which every
   # other layer inherits until it picks its own column.
@@ -224,45 +190,20 @@
     )
   }
 
-  shiny::div(
-    class = "gd-card",
-    # Closed: thumbnail, "Layer 2: Trend line" and a summary. Open: only
-    # "Layer 2", the body says the rest (CSS hides the closed-only parts).
-    shiny::div(
-      class = "gd-card-head",
-      do.call(shiny::div, c(list(class = "gd-card-toggle"), toggle, list(
-        thumb("gd-thumb-sm"),
-        shiny::div(class = "gd-min0",
-                   shiny::div(class = "gd-card-title", paste("Layer", i),
-                              shiny::span(class = "gd-card-closed", paste0(": ", info$label), .noWS = "before")),
-                   shiny::div(id = id("sum"), class = "gd-card-sum gd-card-closed", .layer_summary(s, i)))
-      ))),
-      if (i > 1) .icon_button(id("up"), shiny::icon("arrow-up"), "layer.up"),
-      if (i < n) .icon_button(id("down"), shiny::icon("arrow-down"), "layer.down"),
-      if (n > 1) .icon_button(id("del"), shiny::icon("trash"), "layer.delete"),
-      do.call(shiny::tags$button, c(list(type = "button", class = "btn gd-icon-btn gd-chevron",
-                                         `aria-expanded` = if (open) "true" else "false",
-                                         `aria-controls` = body, `aria-label` = "Edit layer"),
-                                    toggle, list(shiny::icon("chevron-down"))))
-    ),
-    shiny::div(
-      id = body, class = paste("collapse", if (open) "show"), `data-bs-parent` = paste0("#", ns("stack")),
-      shiny::div(
-        class = "gd-card-body",
-        # Hovering an entry of the list shows an example plot beside it.
-        shiny::div(class = "gd-geom",
-                   shiny::selectInput(id("g"), .with_tip("Chart type", "geom", gg = paste0("geom_", layer$geom)),
-                                      choices = .geom_choices(), selected = layer$geom, width = "100%")),
-        shiny::div(class = "gd-cols", lapply(aes$main, column)),
-        lapply(names(info$params), function(p) {
-          .layer_param_input(ns(.param_id(i, layer$geom, p)), p, info$params[[p]], layer$params[[p]])
-        }),
-        if (length(aes$more)) {
-          .more_options(id("more"), tolower(paste(.aes_title(aes$more), collapse = ", ")),
-                        shiny::div(class = "gd-cols", lapply(aes$more, column)))
-        }
-      )
-    )
+  shiny::tagList(
+    if (isTRUE(layer$hidden)) shiny::div(class = "gd-info mt-0", "This layer is hidden: it is not drawn, but the axes keep its range."),
+    # Hovering an entry of the list shows an example plot beside it.
+    shiny::div(class = "gd-geom",
+               shiny::selectInput(id("g"), .with_tip("Chart type", "geom", gg = paste0("geom_", layer$geom)),
+                                  choices = .geom_choices(), selected = layer$geom, width = "100%")),
+    shiny::div(class = "gd-cols", lapply(aes$main, column)),
+    lapply(names(info$params), function(p) {
+      .layer_param_input(ns(.param_id(i, layer$geom, p)), p, info$params[[p]], layer$params[[p]])
+    }),
+    if (length(aes$more)) {
+      .more_options(id("more"), tolower(paste(.aes_title(aes$more), collapse = ", ")),
+                    shiny::div(class = "gd-cols", lapply(aes$more, column)))
+    }
   )
 }
 
@@ -420,16 +361,6 @@
 #' @noRd
 .param_id <- function(i, geom, param) {
   paste0("p", i, "_", geom, "_", gsub("[^A-Za-z0-9_]", "_", param))
-}
-
-#' @noRd
-.move_layer <- function(s, from, to, restack) {
-  # Later layers are drawn on top, so order is a design choice (points over
-  # boxes); swapping two neighbours covers every reordering.
-  if (to < 1 || to > length(s$layers)) return(NULL)
-  s$layers[c(from, to)] <- s$layers[c(to, from)]
-  restack(to)
-  s
 }
 
 # nolint end

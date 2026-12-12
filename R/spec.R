@@ -33,7 +33,9 @@
 
 #' @noRd
 .new_layer <- function(geom = "point") {
-  list(geom = geom, mapping = list(), params = list())
+  # name only lives in the app: "" shows "Layer 2: Points". A hidden layer is
+  # written as geom_blank(): not drawn, but the axes keep its range.
+  list(geom = geom, mapping = list(), params = list(), name = "", hidden = FALSE)
 }
 
 # nolint end

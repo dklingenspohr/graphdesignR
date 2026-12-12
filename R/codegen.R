@@ -12,6 +12,9 @@
 .spec_to_code <- function(spec) {
   # The displayed code is exactly what gets evaluated, so every part here must
   # be valid R on its own — parts are joined with "+" and nothing else.
+  # Hidden layers stay as geom_blank() (axes keep their range) unless they
+  # could not render anyway: then they would break the visible plot.
+  spec$layers <- Filter(function(l) !isTRUE(l$hidden) || .layer_complete(l, spec$mapping), spec$layers)
   head  <- paste0("ggplot(", paste(c(.fmt_name(spec$data_name),
                                       .fmt_aes(spec$mapping)), collapse = ", "), ")")
   parts <- c(head,
@@ -41,9 +44,41 @@
 
 #' @noRd
 .fmt_layer <- function(layer) {
+  if (isTRUE(layer$hidden)) return(.fmt_hidden_layer(layer))
   params <- .drop_defaults(.drop_empty(layer$params), .geom_defaults(layer$geom))
   args   <- c(.fmt_aes(layer$mapping), if (length(params)) .fmt_args(params))
   paste0("geom_", layer$geom, "(", paste(args, collapse = ", "), ")")
+}
+
+#' @noRd
+.fmt_hidden_layer <- function(layer) {
+  # A hidden layer still trains the scales, so hiding it never moves the axes:
+  # geom_blank() with the same stat and position draws nothing but keeps the
+  # range. Only stat params pass, geom params (colour, size) would warn.
+  l      <- get(paste0("geom_", layer$geom), envir = asNamespace("ggplot2"))()
+  snake  <- function(o, pre) tolower(gsub("([a-z0-9])([A-Z])", "\\1_\\2", sub(pre, "", class(o)[1])))
+  stat   <- snake(l$stat, "^Stat")
+  pos    <- snake(l$position, "^Position")
+  params <- .drop_defaults(.drop_empty(layer$params), .geom_defaults(layer$geom))
+  params <- params[intersect(names(params), l$stat$parameters(TRUE))]
+  args   <- c(.fmt_aes(layer$mapping),
+              if (stat != "identity") paste0("stat = ", deparse1(stat)),
+              # Jitter is random: without it the range stays put between renders.
+              if (!pos %in% c("identity", "jitter")) paste0("position = ", deparse1(pos)),
+              if (length(params)) .fmt_args(params),
+              "show.legend = FALSE")
+  paste0("geom_blank(", paste(args, collapse = ", "), ")")
+}
+
+#' @noRd
+.layer_complete <- function(layer, mapping) {
+  # TRUE if every aesthetic the chart type needs is mapped (layer or plot).
+  layer_map <- .drop_empty(layer$mapping)
+  mapping[names(layer_map)] <- layer_map
+  need <- .geom_catalog()[[layer$geom]]$aes
+  pos  <- c(hline = "yintercept", vline = "xintercept")[layer$geom]
+  all(need %in% names(.drop_na(.drop_empty(mapping)))) &&
+    (is.na(pos) || !is.null(layer$params[[pos]]))
 }
 
 #' @noRd

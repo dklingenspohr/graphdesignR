@@ -52,20 +52,47 @@ test_that("layer module switches geom and stores changed params only", {
   })
 })
 
-test_that("layer module adds, reorders and deletes layers", {
+test_that("layer list adds, moves, hides, copies, renames and deletes layers", {
   spec <- shiny::reactiveVal(.init_spec("mtcars", mtcars))
-  shiny::testServer(.mod_layer_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
+  sel  <- shiny::reactiveVal(1L)
+  geoms <- function() vapply(spec()$layers, `[[`, "", "geom")
+  shiny::testServer(.mod_layers_server, args = list(spec = spec, sel = sel), {
     session$flushReact()
-    session$setInputs(g1 = "boxplot")
+    s <- spec(); s$layers[[1]]$geom <- "boxplot"; spec(s)
     session$setInputs(add = 1)
+    expect_identical(sel(), 2L)
+    s <- spec(); s$layers[[2]] <- .new_layer("jitter"); spec(s)
+    session$setInputs(act = list(do = "move", i = 2, to = 1))
+    expect_identical(geoms(), c("jitter", "boxplot"))
+    expect_identical(sel(), 1L)  # the chosen layer moved along
+    session$setInputs(act = list(do = "hide", i = 1))
+    expect_no_match(.spec_to_code(spec()), "geom_jitter", fixed = TRUE)
+    expect_match(.spec_to_code(spec()), "geom_blank(show.legend = FALSE)", fixed = TRUE)
+    session$setInputs(act = list(do = "name", i = 2, v = " Boxes "))
+    expect_identical(.layer_label(spec(), 2), "Boxes")
+    session$setInputs(act = list(do = "dup", i = 2))
+    expect_identical(geoms(), c("jitter", "boxplot", "boxplot"))
+    expect_identical(spec()$layers[[3]]$name, "Boxes copy")
+    expect_identical(sel(), 3L)
+    session$setInputs(act = list(do = "del", i = 1))
+    expect_identical(geoms(), c("boxplot", "boxplot"))
+    expect_identical(sel(), 2L)
+    session$setInputs(act = list(do = "sel", i = 9))  # stale row: ignored
+    expect_identical(sel(), 2L)
+  })
+})
+
+test_that("the geom menu edits only the chosen layer", {
+  s <- .init_spec("mtcars", mtcars)
+  s$layers <- list(.new_layer("point"), .new_layer("point"))
+  spec <- shiny::reactiveVal(s)
+  sel  <- shiny::reactiveVal(2L)
+  shiny::testServer(.mod_layer_server, args = list(spec = spec, datasets = list(mtcars = mtcars), sel = sel), {
+    session$flushReact()
     session$setInputs(g2 = "jitter")
     session$setInputs(p2_jitter_width = 0.2)
-    expect_identical(vapply(spec()$layers, `[[`, "", "geom"), c("boxplot", "jitter"))
+    expect_identical(vapply(spec()$layers, `[[`, "", "geom"), c("point", "jitter"))
     expect_match(.spec_to_code(spec()), "geom_jitter(width = 0.2)", fixed = TRUE)
-    session$setInputs(up2 = 1)
-    expect_identical(vapply(spec()$layers, `[[`, "", "geom"), c("jitter", "boxplot"))
-    session$setInputs(del1 = 1)
-    expect_identical(vapply(spec()$layers, `[[`, "", "geom"), "boxplot")
   })
 })
 
@@ -159,22 +186,23 @@ test_that("colour by maps colour or fill by chart type, palette and size by foll
   shiny::testServer(.mod_colours_server, args = list(spec = spec, datasets = list(mpg = ggplot2::mpg)), {
     session$flushReact()
     session$setInputs(by = "drv")
-    expect_identical(spec()$mapping$colour, "drv")
-    expect_null(spec()$mapping$fill)
+    expect_identical(spec()$layers[[1]]$mapping$colour, "drv")
+    expect_null(spec()$layers[[1]]$mapping$fill)
     session$setInputs(palette = "brewer:Set2", title = "Drive", size = "cyl")
     code <- .spec_to_code(spec())
     expect_match(code, 'scale_colour_brewer(palette = "Set2")', fixed = TRUE)
     expect_match(code, 'labs(colour = "Drive")', fixed = TRUE)
-    expect_identical(spec()$mapping$size, "cyl")
+    expect_identical(spec()$layers[[1]]$mapping$size, "cyl")
     # Points become bars: the column, palette and title move to fill.
     s <- spec(); s$layers[[1]]$geom <- "boxplot"; spec(s)
     session$flushReact()
-    expect_identical(spec()$mapping$fill, "drv")
-    expect_null(spec()$mapping$colour)
+    expect_identical(spec()$layers[[1]]$mapping$fill, "drv")
+    expect_null(spec()$layers[[1]]$mapping$colour)
+    expect_null(spec()$scales$colour)
     expect_match(.spec_to_code(spec()), 'scale_fill_brewer(palette = "Set2")', fixed = TRUE)
     expect_identical(spec()$labs$fill, "Drive")
     session$setInputs(by = "")
-    expect_null(spec()$mapping$fill)
+    expect_null(spec()$layers[[1]]$mapping$fill)
     session$setInputs(one = "#ff0000")
     expect_identical(spec()$layers[[1]]$params$fill, "#ff0000")
   })
@@ -201,18 +229,23 @@ test_that("missing values get their own entry name", {
   })
 })
 
-test_that("applies to opts a layer out, entry names reach the scale", {
+test_that("colours follow the chosen layer, entry names reach the shared scale", {
   s <- .init_spec("mpg", ggplot2::mpg)
   s$layers <- list(.new_layer("point"), .new_layer("smooth"))
   spec <- shiny::reactiveVal(s)
-  shiny::testServer(.mod_colours_server, args = list(spec = spec, datasets = list(mpg = ggplot2::mpg)), {
+  sel  <- shiny::reactiveVal(1L)
+  shiny::testServer(.mod_colours_server, args = list(spec = spec, datasets = list(mpg = ggplot2::mpg), sel = sel), {
     session$flushReact()
     session$setInputs(by = "drv")
-    session$setInputs(applies = "1")
-    expect_match(.spec_to_code(spec()), "geom_smooth(aes(colour = NULL))", fixed = TRUE)
-    expect_identical(.colour_off(spec()), 2L)
-    session$setInputs(applies = c("1", "2"))
-    expect_length(.colour_off(spec()), 0)
+    expect_match(.spec_to_code(spec()), "geom_point(aes(colour = drv)) +\n  geom_smooth()", fixed = TRUE)
+    sel(2L)
+    session$flushReact()
+    session$setInputs(by = "")         # what the switched select reports: no change
+    session$setInputs(one = "#ff0000")
+    expect_match(.spec_to_code(spec()), 'geom_smooth(colour = "#ff0000")', fixed = TRUE)
+    expect_identical(spec()$layers[[1]]$mapping$colour, "drv")
+    sel(1L)
+    session$flushReact()
     session$setInputs(entry_1 = "4wd", entry_2 = "f", entry_3 = "")
     expect_match(.spec_to_code(spec()), 'scale_colour_discrete(labels = c("4" = "4wd"))', fixed = TRUE)
     session$setInputs(show = FALSE)
@@ -221,19 +254,25 @@ test_that("applies to opts a layer out, entry names reach the scale", {
     expect_match(.spec_to_code(spec()), 'legend.position = "inside", legend.justification.inside = c(1, 1)',
                  fixed = TRUE)
   })
-  # Opt-out and entry names survive the round trip through ggplot2.
-  s <- .apply_colour(s, "drv", 2L, ggplot2::mpg)
+  # An imported plot-wide colour moves into the layers once one is edited,
+  # so the other keeps its colours; entry names survive the round trip.
+  s$mapping$colour <- "drv"
+  s$layers[[2]]$mapping$colour <- NA_character_
+  s <- .set_layer_colour(s, 1L, "class", ggplot2::mpg)
+  expect_null(s$mapping$colour)
+  expect_identical(s$layers[[1]]$mapping$colour, "class")
+  expect_null(s$layers[[2]]$mapping$colour)
+  s <- .set_layer_colour(s, 2L, "drv", ggplot2::mpg)
   s <- .set_colour_scale(s, ggplot2::mpg, palette = "brewer:Set2", labels = c(`4` = "4wd"))
   back <- .spec_from_ggplot(.eval_code(.spec_to_code(s), ggplot2::mpg, "mpg"))
   expect_identical(back$scales$colour$labels, c(`4` = "4wd"))
-  expect_identical(back$layers[[2]]$mapping$colour, NA_character_)
   expect_identical(sub("^ggplot\\(data", "ggplot(mpg", .spec_to_code(back)), .spec_to_code(s))
 })
 
 test_that("colour by drops a fixed colour from the picker", {
   s <- .init_spec("mtcars", mtcars)
   s$layers[[1]]$params$colour <- "#ff0000"
-  s <- .apply_colour(s, "cyl", integer(0), mtcars)
+  s <- .set_layer_colour(s, 1L, "cyl", mtcars)
   expect_null(s$layers[[1]]$params$colour)
   expect_no_match(.spec_to_code(s), "#ff0000", fixed = TRUE)
   spec <- shiny::reactiveVal(.init_spec("mtcars", mtcars))
@@ -296,9 +335,9 @@ test_that("deleting down to one layer moves its mapping to the plot", {
   s$layers <- list(.new_layer("point"), .new_layer("line"))
   s$layers[[2]]$mapping$colour <- "gear"
   spec <- shiny::reactiveVal(s)
-  shiny::testServer(.mod_layer_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
+  shiny::testServer(.mod_layers_server, args = list(spec = spec, sel = shiny::reactiveVal(1L)), {
     session$flushReact()
-    session$setInputs(del1 = 1)
+    session$setInputs(act = list(do = "del", i = 1))
     expect_identical(spec()$mapping$colour, "gear")
     expect_length(spec()$layers[[1]]$mapping, 0)
   })
@@ -569,6 +608,18 @@ test_that("saved variants can be loaded and deleted", {
     session$setInputs(variant_load1 = 2)
     expect_identical(spec()$theme$base, "theme_classic")
   })
+})
+
+test_that("compare popup offers a colour-blind check per vision type", {
+  html <- as.character(shiny::tagList(.cvd_filters(), .cvd_toggle()))
+  for (m in c("deutan", "protan", "tritan", "achroma")) {
+    expect_match(html, sprintf("<filter id=\"gd-%s\">", m), fixed = TRUE)
+    expect_match(html, sprintf("dataset.cvd = &#39;%s&#39;", m), fixed = TRUE)
+  }
+  # 4 x 5 colour matrix, rows of the deuteranopia matrix with zero offsets.
+  values <- regmatches(html, regexpr("values=\"[^\"]+\"", html))
+  expect_length(strsplit(sub("values=\"(.*)\"", "\\1", values), " ")[[1]], 20)
+  expect_match(values, "0.367322 0.860646 -0.227968 0 0", fixed = TRUE)
 })
 
 test_that("the returned plot is the ggplot of the current spec", {

@@ -106,3 +106,24 @@ test_that("non-syntactic column and data names get backticks", {
   expect_s3_class(p, "ggplot")
   expect_no_error(ggplot2::ggplot_build(p))
 })
+
+test_that("a hidden layer keeps the axes as geom_blank()", {
+  spec <- .new_spec("mpg")
+  spec$mapping <- list(x = "displ", y = "hwy")
+  spec$layers <- list(modifyList(.new_layer("point"), list(mapping = list(y = "cty"), hidden = TRUE,
+                                                         params = list(colour = "red"))),
+                      modifyList(.new_layer("smooth"), list(params = list(method = "lm"))))
+  code <- .spec_to_code(spec)
+  expect_match(code, "geom_blank(aes(y = cty), show.legend = FALSE)", fixed = TRUE)
+  range_y <- function(code) ggplot2::ggplot_build(.eval_code(code, ggplot2::mpg, "mpg"))$layout$panel_params[[1]]$y.range
+  spec$layers[[1]]$hidden <- FALSE
+  expect_equal(range_y(code), range_y(.spec_to_code(spec)))
+
+  # Stat and its params carry over, geom params do not.
+  spec$layers <- list(modifyList(.new_layer("smooth"), list(params = list(method = "lm", colour = "red"), hidden = TRUE)))
+  expect_match(.spec_to_code(spec), 'geom_blank(stat = "smooth", method = "lm", show.legend = FALSE)', fixed = TRUE)
+
+  # A hidden layer that could not render is left out.
+  spec$layers <- list(.new_layer("point"), modifyList(.new_layer("hline"), list(hidden = TRUE)))
+  expect_no_match(.spec_to_code(spec), "geom_blank", fixed = TRUE)
+})

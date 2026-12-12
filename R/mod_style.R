@@ -35,7 +35,6 @@
   presets <- .style_presets()
   tiles <- structure(lapply(names(presets), function(n) .preset_tile(presets[[n]], n)), names = unname(presets))
   shiny::tagList(
-    shiny::div(class = "gd-hint mb-2", "Ready-made designs. Pick one; fine-tune it under Custom."),
     # The one font for all text (decisions.md): no text sets its own.
     shiny::div(class = "gd-col-row",
                shiny::tags$label(`for` = ns("family"), .with_tip("Font", "theme.family", gg = "base_family")),
@@ -124,10 +123,20 @@
       k <- list(t$base, t$base_size, resets(), resync())
       if (!identical(k, shiny::isolate(key()))) key(k)
     })
+    # Each drawing carries a number in a hidden input. A table drawn for an
+    # earlier preset reports its old values when it binds, which would be
+    # taken as Custom edits (and ask "Keep your custom changes?" for nothing);
+    # its number gives it away. NULL in tests, which set inputs directly.
+    drawn <- 0L
+    stale <- function() !is.null(input$ver) && !isTRUE(input$ver == drawn)
     output$custom <- shiny::renderUI({
       key()
-      .custom_table(session$ns, shiny::isolate(spec()$theme))
+      drawn <<- drawn + 1L
+      .custom_table(session$ns, shiny::isolate(spec()$theme), drawn)
     })
+    # Drawn while hidden behind Presets too: invalidated there, the output was
+    # left marked "recalculating" and the whole table stayed greyed out.
+    shiny::outputOptions(output, "custom", suspendWhenHidden = FALSE)
 
     # Each control writes its whole row; the other two values come from the
     # theme as it is now, so a stale input from an older table never leaks in.
@@ -140,6 +149,7 @@
       last <- list()
       shiny::observeEvent(key(), last <<- list())
       change <- function(on = NULL, col = NULL, num = NULL) {
+        if (stale()) return()
         cur <- .row_value(row, .built_theme(spec()$theme))
         if (cur$on) last <<- cur
         was <- if (!cur$on && length(last)) last else cur
@@ -166,7 +176,7 @@
     })
 
     shiny::observeEvent(input$grid_dir, ignoreInit = TRUE, {
-      if (identical(input$grid_dir, .grid_dir(.built_theme(spec()$theme)))) return()
+      if (stale() || identical(input$grid_dir, .grid_dir(.built_theme(spec()$theme)))) return()
       .set_theme(spec, function(t) {
         for (ax in c("x", "y")) {
           off <- (ax == "x" && input$grid_dir == "horizontal") || (ax == "y" && input$grid_dir == "vertical")
@@ -277,7 +287,7 @@
 }
 
 #' @noRd
-.custom_table <- function(ns, theme) {
+.custom_table <- function(ns, theme, ver = 0L) {
   th   <- .built_theme(theme)
   name <- names(.style_presets())[match(theme$base, .style_presets())]
   rows <- lapply(.custom_rows(), function(row) {
@@ -309,6 +319,8 @@
                           ". Changes here override it."),
                shiny::actionLink(ns("reset"), "Reset")),
     rows,
+    # Bound and sent together with the rows' own values (see stale()).
+    shiny::div(class = "d-none", shiny::numericInput(ns("ver"), NULL, ver)),
     shiny::div(class = "gd-hint mt-2", "Columns: show, colour, width (lines) or size.")
   )
 }

@@ -15,7 +15,7 @@
   # ids, so the labels server (run under this id) handles them.
   ns <- shiny::NS(id)
   shiny::tagList(
-    shiny::div(id = ns("stack"), .axis_card(ns, "x", spec, open = TRUE), .axis_card(ns, "y", spec)),
+    shiny::div(id = ns("stack"), .axis_card(ns, "x", spec), .axis_card(ns, "y", spec)),
     shiny::div(class = "gd-group", "Both axes"),
     shiny::checkboxInput(ns("swap"), shiny::tagList(.with_tip("Swap X and Y", "axis.swap", gg = "coord_flip()"),
                                                     shiny::span(class = "gd-hint ms-1", "bars lie flat")),
@@ -36,7 +36,7 @@
   body  <- id("body")
   toggle <- list(`data-bs-toggle` = "collapse", `data-bs-target` = paste0("#", body))
   auto  <- function(input) shiny::tagAppendAttributes(input, placeholder = "auto", .cssSelector = "input")
-  # Label left, control right, as in the Chart columns.
+  # Label left, control right, as in the Geom columns.
   row <- function(label, input) shiny::div(class = "gd-col-row", label, input)
 
   shiny::div(
@@ -58,12 +58,12 @@
       id = body, class = paste("collapse", if (open) "show"), `data-bs-parent` = paste0("#", ns("stack")),
       shiny::div(
         class = "gd-card-body",
-        # The column itself is chosen in Chart; the link jumps there.
+        # The column itself is chosen in Geom; the link jumps there.
         shiny::div(class = "gd-hint gd-under",
                    shiny::span(id = id("shows"), .axis_shows(a, spec)), " ",
-                   shiny::tags$a(href = "#", onclick = paste0("document.querySelector('.nav-link[data-value=\"Chart\"]')",
+                   shiny::tags$a(href = "#", onclick = paste0("document.querySelector('.nav-link[data-value=\"Geom\"]')",
                                                               ".click(); return false;"),
-                                 "change in Chart")),
+                                 "change in Geom")),
         # Text style sits right above the text it styles (decisions.md).
         shiny::tags$label(class = "control-label", `for` = ns(a),
                           .with_tip("Title", paste0("label.", a), gg = paste0("labs(", a, " = )"))),

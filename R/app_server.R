@@ -57,8 +57,12 @@
     }
 
     if (picker) .setup_dataset_handler(input, spec, datasets)
-    .mod_layer_server("layer", spec, datasets, resync)
-    .mod_colours_server("colours", spec, datasets, resync)
+    # The layer Geom and Colours edit, chosen in the Layer menu or the toolbar.
+    sel <- shiny::reactiveVal(1L)
+    .setup_layer_pick(input, output, session, spec, sel)
+    .mod_layers_server("layers", spec, sel)
+    .mod_layer_server("layer", spec, datasets, sel, resync)
+    .mod_colours_server("colours", spec, datasets, sel, resync)
     .mod_facet_server("facet", spec, datasets)
     .mod_axes_server("axes", spec, resync)
     .mod_style_server("style", spec, resync)
@@ -111,6 +115,63 @@
     .setup_history(input, session, spec_d, restore, start)
     .setup_variants(input, output, spec, restore, datasets)
   }
+}
+
+# ============================================================================ #
+# Layer Pick                                                                   #
+# ---------------------------------------------------------------------------- #
+# toolbar button showing the chosen layer, with the list of all to switch      #
+# ============================================================================ #
+
+#' @noRd
+.setup_layer_pick <- function(input, output, session, spec, sel) {
+  # Fewer layers after undo, a variant or a delete: the choice moves to the
+  # last one that is left.
+  shiny::observe({
+    n <- length(spec()$layers)
+    if (sel() > n) sel(n)
+  })
+  shiny::observeEvent(input$layer_pick, {
+    i <- suppressWarnings(as.integer(input$layer_pick))
+    if (length(i) == 1 && !is.na(i) && i >= 1 && i <= length(spec()$layers)) sel(i)
+  })
+  # Redrawn only when a name, chart type, visibility or the choice changes.
+  key <- shiny::reactiveVal(NULL)
+  shiny::observe({
+    s <- spec()
+    k <- list(sel = min(sel(), length(s$layers)), rows = lapply(seq_along(s$layers), function(i) {
+      list(label = .layer_label(s, i), geom = s$layers[[i]]$geom, hidden = isTRUE(s$layers[[i]]$hidden))
+    }))
+    if (!identical(k, shiny::isolate(key()))) key(k)
+  })
+  output$layer_pick_ui <- shiny::renderUI({
+    k   <- key()
+    cur <- k$rows[[k$sel]]
+    # Bootstrap looks for the menu right next to its button, so nothing may
+    # wrap the button alone (a tooltip there breaks the dropdown). Fixed
+    # positioning keeps the plot card (overflow: auto) from clipping the list.
+    shiny::div(
+      class = "dropdown",
+      shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary dropdown-toggle",
+                         `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
+                         `data-bs-popper-config` = '{"strategy":"fixed"}',
+                         .geom_thumb(cur$geom), shiny::span(cur$label)),
+      shiny::tags$ul(class = "dropdown-menu", lapply(seq_along(k$rows), function(i) {
+        r <- k$rows[[i]]
+        shiny::tags$li(shiny::tags$a(
+          class = paste("dropdown-item", if (i == k$sel) "active"), href = "#",
+          onclick = sprintf("Shiny.setInputValue('layer_pick', %d, {priority: 'event'}); return false;", i),
+          .geom_thumb(r$geom), shiny::span(r$label), if (r$hidden) shiny::icon("eye-slash")
+        ))
+      }))
+    )
+  })
+  # Axes, Text and Style change the whole plot: the button greys out there
+  # so nobody thinks they edit only the chosen layer.
+  shiny::observe({
+    plot_wide <- .or_empty(input$sections) %in% c("Axes", "Text", "Style")
+    session$sendCustomMessage("gd-ui", list(classes = list(list(id = "gd-lpick", cls = "gd-disabled", on = plot_wide))))
+  })
 }
 
 # ============================================================================ #
@@ -172,8 +233,9 @@
       return()
     }
     shiny::showModal(shiny::modalDialog(title = "Compare variants", size = "xl", easyClose = TRUE,
-                                        shiny::uiOutput("variant_grid"),
-                                        footer = shiny::modalButton("Close")))
+                                        .cvd_filters(),
+                                        shiny::div(id = "gd-cvd-wrap", shiny::uiOutput("variant_grid")),
+                                        footer = shiny::tagList(.cvd_toggle(), shiny::modalButton("Close"))))
   })
   output$variant_grid <- shiny::renderUI({
     v <- variants()
@@ -213,6 +275,54 @@
       if (length(v) == 1) shiny::removeModal()
     })
   })
+}
+
+#' @noRd
+# Colour-vision check for the compare popup. Runs in the browser only: an SVG
+# colour matrix over the plot pictures, so no re-render and no new dependency.
+# Matrices: Machado, Oliveira & Fernandes (2009), severity 1, linear RGB (the
+# SVG filter default colour space).
+# ponytail: dichromacy at full severity only; a severity slider comes when
+# someone asks for anomalous trichromacy.
+.cvd_matrices <- list(
+  deutan = c(0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.011820, 0.042940, 0.968881),
+  protan = c(0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998),
+  tritan = c(1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.303900),
+  # No colour vision at all: every channel becomes the luminance (Rec. 709).
+  achroma = rep(c(0.2126, 0.7152, 0.0722), 3)
+)
+
+#' @noRd
+.cvd_filters <- function() {
+  filters <- lapply(names(.cvd_matrices), function(n) {
+    m <- matrix(.cvd_matrices[[n]], 3, byrow = TRUE)
+    # feColorMatrix wants 4 x 5: RGB rows plus offset column, alpha untouched.
+    values <- paste(c(t(cbind(m, 0, 0)), 0, 0, 0, 1, 0), collapse = " ")
+    shiny::tag("filter", list(id = paste0("gd-", n),
+                              shiny::tag("feColorMatrix", list(type = "matrix", values = values))))
+  })
+  shiny::tagList(
+    shiny::tags$svg(width = 0, height = 0, style = "position:absolute", `aria-hidden` = "true", filters),
+    shiny::tags$style(shiny::HTML(paste(sprintf(
+      "#gd-cvd-wrap[data-cvd='%1$s'] img { filter: url(#gd-%1$s); }", names(.cvd_matrices)), collapse = "\n")))
+  )
+}
+
+#' @noRd
+.cvd_toggle <- function() {
+  modes <- c(none = "Normal vision", deutan = "Green-blind (deuteranopia)",
+             protan = "Red-blind (protanopia)", tritan = "Blue-blind (tritanopia)",
+             achroma = "No colour (achromatopsia)")
+  shiny::div(
+    class = "d-flex align-items-center me-auto",
+    shiny::span(class = "me-2 small", shiny::icon("eye"), "Colour-blind check:"),
+    shiny::div(class = "btn-group btn-group-sm", role = "group", `aria-label` = "Colour-blind check", lapply(names(modes), function(m) shiny::tagList(
+      shiny::tags$input(type = "radio", class = "btn-check", name = "gd-cvd", id = paste0("gd-cvd-", m),
+                        autocomplete = "off", checked = if (m == "none") NA,
+                        onchange = sprintf("document.getElementById('gd-cvd-wrap').dataset.cvd = '%s'", m)),
+      shiny::tags$label(class = "btn btn-outline-secondary", `for` = paste0("gd-cvd-", m), modes[[m]])
+    )))
+  )
 }
 
 #' @noRd

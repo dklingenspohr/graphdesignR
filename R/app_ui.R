@@ -19,20 +19,23 @@
     # resizes; once the user drags the edge, bslib keeps that width.
     sidebar = bslib::sidebar(
       width = "25vw",
+      # Always shown, no collapse button (User 2026-12-12).
+      open = "always",
       if (picker) shiny::selectInput("dataset", .with_tip("Dataset", "dataset"),
                                      choices = names(datasets)),
-      # Five menus in the order people work: what the plot shows, how groups
-      # differ, how values are read, what is written around it, how it looks.
+      # Six menus in the order people work: which layers, what the chosen
+      # layer shows, how groups differ, how values are read, what is written
+      # around it, how it looks.
       # Each menu holds module slots (gd-sec-<module>) that restore() refills;
       # slots are named by module, so a module can move between menus freely.
       bslib::navset_underline(
         id = "sections",
-        .section("Chart", "chart-simple", "What should the plot show?",
-                 .mod_layer_ui("layer"), .slot("Facet", secs)),
-        .section("Colours", "palette", "How are groups told apart?", .slot("Colours", secs)),
-        .section("Axes", "ruler-combined", "How are the values read?", .slot("Axes", secs)),
-        .section("Text", "font", "What is written above and below?", .slot("Text", secs)),
-        .section("Style", "brush", "How does the plot look?", .mod_style_ui("style", secs))
+        .section("Layer", "layer-group", .mod_layers_ui("layers")),
+        .section("Geom", "shapes", .mod_layer_ui("layer")),
+        .section("Colours", "palette", .slot("Colours", secs)),
+        .section("Axes", "ruler-combined", .slot("Axes", secs), .slot("Facet", secs)),
+        .section("Text", "font", .slot("Text", secs)),
+        .section("Style", "brush", .mod_style_ui("style", secs))
       )
     ),
     # HTML() is required: tags$style() escapes ">" to "&gt;", which silently
@@ -61,15 +64,11 @@
 }
 
 #' @noRd
-.section <- function(title, icon, question, ...) {
-  # value keeps the plain title so the tab id stays "Chart" although the
-  # visible title is an icon plus a tooltip-wrapped tag. The question under
-  # the title says what the menu answers, for people who do not know ggplot2.
+.section <- function(title, icon, ...) {
+  # value keeps the plain title so the tab id stays "Geom" although the
+  # visible title is an icon plus the name.
   bslib::nav_panel(
-    shiny::span(class = "gd-tab", shiny::icon(icon),
-                .with_tip(title, paste0("section.", title), placement = "bottom")),
-    shiny::div(class = "gd-tab-head", if (title == "Colours") "Colours & legend" else title),
-    shiny::div(class = "gd-tab-sub", question),
+    shiny::span(class = "gd-tab", shiny::icon(icon), title),
     ...,
     value = title
   )
@@ -104,12 +103,16 @@
         shiny::numericInput("plot_h", NULL, value = 450, min = 100, max = 3000, step = 50),
         "px"
       ),
+      shiny::div(class = "gd-sep"),
+      # The layer Geom and Colours edit; Axes, Text and Style act on the
+      # whole plot, so there it is greyed out (app script).
+      shiny::div(id = "gd-lpick", class = "gd-lpick", shiny::uiOutput("layer_pick_ui")),
       shiny::div(class = "flex-grow-1"),
-      .with_tip(shiny::actionButton("save_variant", shiny::tagList(shiny::icon("bookmark"), "Save variant"),
-                                    class = "btn-sm btn-outline-secondary"), "variant.save"),
-      .with_tip(shiny::actionButton("compare", shiny::tagList(shiny::icon("table-cells-large"), "Compare",
-                                                              shiny::textOutput("variant_count", inline = TRUE)),
-                                    class = "btn-sm btn-outline-secondary"), "variant.compare")
+      shiny::actionButton("save_variant", shiny::tagList(shiny::icon("bookmark"), "Save variant"),
+                          class = "btn-sm btn-outline-secondary"),
+      shiny::actionButton("compare", shiny::tagList(shiny::icon("table-cells-large"), "Compare",
+                                                    shiny::textOutput("variant_count", inline = TRUE)),
+                          class = "btn-sm btn-outline-secondary")
     ),
     # The body fills the card, the plot must not: bslib stretches fill items to
     # the card size, which scales the fixed-size png and blurs it.
@@ -141,10 +144,8 @@
       shiny::div(
         class = "d-flex gap-1 align-items-center",
         shiny::span(class = "gd-hint me-1", "Save and Exit as"),
-        .with_tip(shiny::actionButton("done", "ggplot", class = "btn-sm btn-primary"),
-                  "app.done", placement = "top"),
-        .with_tip(shiny::actionButton("done_png", "PNG", class = "btn-sm btn-outline-primary"),
-                  "app.done_png", placement = "top")
+        shiny::actionButton("done", "ggplot", class = "btn-sm btn-primary"),
+        shiny::actionButton("done_png", "PNG", class = "btn-sm btn-outline-primary")
       )
     ),
     # Absolute above the bar: opening overlays the preview instead of
@@ -167,16 +168,11 @@
 
 #' @noRd
 .app_css <- function() {
-  # Footer row height shared by the sidebar toggle and the code bar, so both
-  # line up as one bar along the bottom edge.
-  # Desktop only: below 576px bslib stacks the sidebar and positions the toggle
-  # itself; overriding it there would hide the toggle.
-  # ponytail: overrides bslib's internal .collapse-toggle rules; re-check after
-  # bslib upgrades (written against bslib 0.12.0).
+  # Footer row height of the code bar along the bottom edge.
   "
   :root { --gd-footer-h: 2.75rem; }
 
-  /* tabs: icon above the name, all five share the sidebar width */
+  /* tabs: icon above the name, all six share the sidebar width */
   .sidebar .nav-underline { flex-wrap: nowrap; gap: 0; margin: 0 -0.5rem 0.75rem;
                             border-bottom: 1px solid var(--bs-border-color); }
   .sidebar .nav-underline .nav-item { flex: 1 1 0; min-width: 0; }
@@ -186,7 +182,6 @@
             font-size: 0.75rem; white-space: nowrap; }
   .gd-tab i { font-size: 18px; }
   .gd-tab { font-size: 12px; }
-  .gd-tab-head { font-size: 18px; font-weight: 600; line-height: 1.3; }
   .gd-tab-sub { font-size: 13px; color: var(--bs-secondary-color); margin-bottom: 0.75rem; }
   /* plot size in the toolbar: compact number fields */
   .gd-size-bar { font-size: 0.85rem; color: var(--bs-secondary-color); }
@@ -373,6 +368,27 @@
     padding-left: 0; font-size: 1.05rem; box-shadow: none !important;
   }
   .gd-size { min-width: 3rem; text-align: center; font-size: 0.9rem; }
+  /* layer list: one row per layer, chosen row framed, hidden row faded */
+  .gd-lrow { display: flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.35rem; margin-bottom: 0.35rem;
+             border: 1px solid var(--bs-border-color); border-radius: 8px; cursor: pointer; background: var(--bs-body-bg); }
+  .gd-lrow.gd-chosen { border: 2px solid var(--bs-primary); padding: calc(0.4rem - 1px) calc(0.35rem - 1px); }
+  .gd-lrow.gd-off .gd-thumb-sm, .gd-lrow.gd-off .gd-lname, .gd-lrow.gd-off .gd-card-sum { opacity: 0.45; }
+  .gd-lrow.gd-drop-up { box-shadow: 0 -3px 0 var(--bs-primary); }
+  .gd-lrow.gd-drop-down { box-shadow: 0 3px 0 var(--bs-primary); }
+  .gd-lrow.gd-dragging { opacity: 0.4; }
+  .gd-grip { color: var(--bs-secondary-color); cursor: grab; padding: 0 0.1rem; }
+  .gd-lname { width: 100%; border: 0; border-bottom: 1px solid transparent; background: transparent;
+              font-weight: 600; font-size: 15px; padding: 0; }
+  .gd-lname:hover, .gd-lname:focus { border-bottom-color: var(--bs-primary); outline: none; }
+  .gd-lname::placeholder { color: var(--bs-body-color); opacity: 1; }
+  /* chosen layer in the plot toolbar */
+  .gd-lpick .dropdown-toggle { display: flex; align-items: center; gap: 0.4rem; min-width: 14rem; max-width: 22rem;
+                               height: 30px; padding: 0 0.5rem; font-size: 0.85rem; }
+  .gd-lpick .dropdown-toggle > span { flex: 1 1 auto; min-width: 0; text-align: left; overflow: hidden;
+                                      text-overflow: ellipsis; white-space: nowrap; }
+  .gd-lpick .dropdown-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
+  .gd-lpick .gd-thumb-sm { width: 32px; height: 22px; }
+  .gd-lpick.gd-disabled { opacity: 0.4; }
   .gd-dot {
     width: 1.15rem; height: 1.15rem; padding: 0; border: 1px solid var(--bs-border-color);
     border-radius: 50%; cursor: pointer; background: none; margin-right: 0.35rem;
@@ -384,38 +400,9 @@
   @media (min-width: 576px) {
     /* drag handle just right of the sidebar border, not on its scrollbar */
     .bslib-sidebar-layout > .bslib-sidebar-resize-handle { left: 0 !important; }
-    /* .sidebar is bslib's scroll container: ending it above the toggle keeps
-       panels and scrollbar from running behind the button */
     /* scrollbar always shown: menus differ in height, and an auto scrollbar
        that comes and goes shifts the whole sidebar sideways on every switch */
-    .bslib-sidebar-layout > .sidebar {
-      margin-bottom: var(--gd-footer-h);
-      overflow-y: scroll;
-    }
-    /* bslib keeps the top free for its collapse button; ours sits in the
-       footer, so the content starts at normal padding */
-    .bslib-sidebar-layout > .sidebar > .sidebar-content { padding-top: var(--_padding); }
-    .bslib-sidebar-layout > .collapse-toggle {
-      top: auto !important; bottom: 0 !important;
-      left: 0 !important; right: auto !important;
-      width: var(--_sidebar-width) !important; height: var(--gd-footer-h) !important;
-      justify-content: center;
-      border-radius: 0 !important;
-      border-top: 1px solid var(--bs-border-color) !important;
-      background-color: var(--bs-tertiary-bg) !important;
-      opacity: 1;
-    }
-    .bslib-sidebar-layout > .collapse-toggle:hover {
-      background-color: var(--bs-secondary-bg) !important;
-    }
-    .bslib-sidebar-layout.sidebar-collapsed > .collapse-toggle {
-      width: var(--gd-footer-h) !important;
-      border-right: 1px solid var(--bs-border-color) !important;
-    }
-    .bslib-sidebar-layout.sidebar-collapsed .gd-code-bar-head {
-      padding-left: calc(var(--gd-footer-h) + 0.5rem) !important;
-    }
-  }
+    .bslib-sidebar-layout > .sidebar { overflow-y: scroll; }  }
   "
 }
 

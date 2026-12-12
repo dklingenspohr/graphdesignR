@@ -10,6 +10,7 @@
 
 #' @noRd
 .mod_colours_ui <- function(id, data, spec = .init_spec("data", data)) {
+  # Built for layer 1; the server switches the inputs to the chosen layer.
   ns  <- shiny::NS(id)
   col <- .colour_by(spec)
   pos <- .or_default(spec$theme$args$legend.position, "right")
@@ -17,24 +18,22 @@
     shiny::div(class = "gd-strong",
                shiny::selectInput(ns("by"), .with_tip("Colour by", "colour.by", gg = "colour / fill"),
                                   choices = c("(none)" = "", names(data)), selected = col)),
-    shiny::div(class = "gd-hint gd-under",
-               "Each value of the column gets its own colour. Choose \"(none)\" to colour everything the same."),
     shiny::conditionalPanel(
       "input.by == ''", ns = ns,
       shiny::tags$label(class = "control-label d-block", .with_tip("Colour", "colour.one")),
       shiny::tags$input(type = "color", id = ns("one"), class = "gd-swatch-in mb-3",
-                        value = .one_colour(spec), `aria-label` = "Colour",
+                        value = .one_colour(spec, 1L), `aria-label` = "Colour",
                         onchange = "Shiny.setInputValue(this.id, this.value)")
     ),
     shiny::conditionalPanel(
       "input.by != ''", ns = ns,
       shiny::uiOutput(ns("palette_ui")),
-      shiny::uiOutput(ns("applies_ui"))
+      shiny::div(class = "gd-hint gd-under", "The palette is shared by all layers.")
     ),
     shiny::div(class = "gd-tab-sub mb-1", "Also tell groups apart by"),
     lapply(c("size", "shape"), function(a) {
       shiny::selectInput(ns(a), .with_tip(.aes_title(a), paste0("aes.", a), gg = a),
-                         choices = .column_choices(data), selected = .or_empty(spec$mapping[[a]]))
+                         choices = .column_choices(data), selected = .layer_mapped(spec, 1L, a))
     }),
 
     shiny::div(class = "gd-group", "Legend"),
@@ -69,15 +68,17 @@
 }
 
 #' @noRd
-.mod_colours_server <- function(id, spec, datasets, resync = function() 0L) {
+.mod_colours_server <- function(id, spec, datasets, sel = function() 1L, resync = function() 0L) {
   .mod_labels_server(id, spec, resync, which = .label_rows("legend"))
   shiny::moduleServer(id, function(input, output, session) {
     data <- shiny::reactive(datasets[[spec()$data_name]])
+    # Colour by, the single colour, size and shape belong to the chosen layer.
+    cur  <- function() min(sel(), length(spec()$layers))
     edit <- function(fn) {
       s <- fn(spec())
       if (!is.null(s) && !identical(s, spec())) spec(s)
     }
-    # The dynamic parts (palette tiles, layer checkboxes, entry fields) are
+    # The dynamic parts (palette tiles, entry fields) are
     # redrawn only when what they show changes; redrawing on every spec
     # change would reset a field mid-typing. resync = page rebuilt (undo).
     keyed <- function(fn) {
@@ -89,17 +90,27 @@
       key
     }
     pal_key <- keyed(function(s, d) {
-      col <- .colour_by(s)
+      col <- .colour_by(s, cur())
       list(col = col, disc = .is_discrete(d, col), pal = .colour_palette(s))
     })
-    lay_key <- keyed(function(s, d) {
-      list(names = vapply(seq_along(s$layers), function(i) {
-        paste0("Layer ", i, ": ", .geom_info(s$layers[[i]]$geom)$label)
-      }, character(1)), off = .colour_off(s))
-    })
     ent_key <- keyed(function(s, d) {
-      col <- .colour_by(s)
+      col <- .colour_by(s, cur())
       list(col = col, data = s$data_name, pal = .colour_palette(s))
+    })
+
+    # Another layer chosen, or its values changed elsewhere (undo, chart
+    # type): the inputs show what the chosen layer has. An input set to
+    # what it already shows reports nothing back.
+    shown <- keyed(function(s, d) {
+      i <- cur()
+      list(i = i, by = .colour_by(s, i), one = .one_colour(s, i),
+           size = .layer_mapped(s, i, "size"), shape = .layer_mapped(s, i, "shape"))
+    })
+    shiny::observeEvent(shown(), ignoreInit = TRUE, {
+      k <- shown()
+      shiny::updateSelectInput(session, "by", selected = k$by)
+      for (a in c("size", "shape")) shiny::updateSelectInput(session, a, selected = k[[a]])
+      session$sendCustomMessage("gd-ui", list(value = list(list(id = session$ns("one"), value = k$one))))
     })
 
     # A new dataset brings new columns; the dataset handler has already
@@ -111,19 +122,20 @@
       last_data <<- spec()$data_name
       s <- spec()
       shiny::updateSelectInput(session, "by", choices = c("(none)" = "", names(data())),
-                               selected = .colour_by(s))
+                               selected = .colour_by(s, cur()))
       for (a in c("size", "shape")) {
         shiny::updateSelectInput(session, a, choices = .column_choices(data()),
-                                 selected = .or_empty(s$mapping[[a]]))
+                                 selected = .layer_mapped(s, cur(), a))
       }
     })
 
     shiny::observeEvent(input$by, ignoreInit = TRUE, {
       edit(function(s) {
-        if (identical(input$by, .colour_by(s)) || .foreign_column(input$by, data())) return(NULL)
-        s <- .apply_colour(s, input$by, .colour_off(s), data())
+        i <- cur()
+        if (identical(input$by, .colour_by(s, i)) || .foreign_column(input$by, data())) return(NULL)
+        s <- .set_layer_colour(s, i, input$by, data())
         # Back to "(none)": the picker shows again, so its colour applies again.
-        if (!nzchar(input$by)) s <- one_colour(s, input$one)
+        if (!nzchar(input$by)) s <- one_colour(s, i, input$one)
         s
       })
     })
@@ -137,17 +149,27 @@
       geoms <- vapply(s$layers, `[[`, character(1), "geom")
       if (identical(geoms, last_geoms)) return()
       last_geoms <<- geoms
-      col <- .colour_by(s)
-      if (nzchar(col)) shiny::isolate(edit(function(s) .apply_colour(s, col, .colour_off(s), data())))
+      shiny::isolate(edit(function(s) {
+        for (i in seq_along(s$layers)) {
+          col <- .colour_by(s, i)
+          a   <- .colour_aes(s$layers[[i]]$geom)
+          if (nzchar(col) && !identical(s$layers[[i]]$mapping[[a]], col)) s <- .set_layer_colour(s, i, col, data())
+        }
+        s
+      }))
     })
 
-    # One colour for everything: the colour (or fill) parameter of every layer.
-    one_colour <- function(s, v) {
+    # One colour for the chosen layer: its colour (or fill) parameter.
+    one_colour <- function(s, i, v) {
       if (!is.character(v) || !grepl("^#[0-9A-Fa-f]{6}$", v)) return(s)
-      for (i in seq_along(s$layers)) s$layers[[i]]$params[[.colour_aes(s$layers[[i]]$geom)]] <- v
+      s$layers[[i]]$params[[.colour_aes(s$layers[[i]]$geom)]] <- v
       s
     }
-    shiny::observeEvent(input$one, ignoreInit = TRUE, edit(function(s) one_colour(s, input$one)))
+    shiny::observeEvent(input$one, ignoreInit = TRUE, edit(function(s) {
+      # The picker only shows while the layer is not coloured by a column.
+      if (nzchar(.colour_by(s, cur()))) return(NULL)
+      one_colour(s, cur(), input$one)
+    }))
 
     output$palette_ui <- shiny::renderUI({
       k <- pal_key()
@@ -162,30 +184,14 @@
       })
     })
 
-    # From two layers on, each layer can opt out of the colours.
-    output$applies_ui <- shiny::renderUI({
-      k <- lay_key()
-      n <- length(k$names)
-      shiny::req(n > 1)
-      shiny::checkboxGroupInput(session$ns("applies"), .with_tip("Applies to", "colour.applies"),
-                                choiceNames = k$names, choiceValues = as.character(seq_len(n)),
-                                selected = as.character(setdiff(seq_len(n), k$off)))
-    })
-    shiny::observeEvent(input$applies, ignoreInit = TRUE, ignoreNULL = FALSE, {
-      edit(function(s) {
-        if (length(s$layers) < 2) return(NULL)
-        off <- setdiff(seq_along(s$layers), as.integer(input$applies))
-        if (identical(off, .colour_off(s))) return(NULL)
-        .apply_colour(s, .colour_by(s), off, data())
-      })
-    })
-
     for (a in c("size", "shape")) local({
       a <- a
       shiny::observeEvent(input[[a]], ignoreInit = TRUE, {
         edit(function(s) {
-          if (.foreign_column(input[[a]], data())) return(NULL)
-          s$mapping[[a]] <- if (!identical(input[[a]], "")) input[[a]]
+          i <- cur()
+          if (identical(input[[a]], .layer_mapped(s, i, a)) || .foreign_column(input[[a]], data())) return(NULL)
+          s <- .own_legend_aes(s)
+          s$layers[[i]]$mapping[[a]] <- if (!identical(input[[a]], "")) input[[a]]
           s
         })
       })
@@ -225,7 +231,7 @@
       # data() follows spec(): read unisolated it would redraw the fields on
       # every keystroke. The key already covers dataset switches.
       d <- shiny::isolate(data())
-      shiny::req(.is_discrete(d, k$col))
+      shiny::req(.is_discrete(d, k$col), length(.colour_targets(shiny::isolate(spec()))))
       s    <- shiny::isolate(spec())
       vals <- .colour_values(d[[k$col]])
       labs <- .or_default(s$scales[[.colour_targets(s)[1]]]$labels, character(0))
@@ -241,7 +247,7 @@
     })
     shiny::observe({
       s   <- spec()
-      col <- .colour_by(s)
+      col <- .colour_by(s, cur())
       if (!.is_discrete(data(), col)) return()
       vals <- .colour_values(data()[[col]])
       got  <- lapply(seq_along(vals), function(k) input[[paste0("entry_", k)]])
@@ -284,22 +290,34 @@
 }
 
 #' @noRd
-.colour_by <- function(s) {
-  m <- .drop_na(.drop_empty(s$mapping))
-  .or_empty(.or_default(m$colour, m$fill))
+.layer_mapped <- function(s, i, a) {
+  # Column layer i maps to a: its own, else the plot's; NA (an opt-out
+  # from an imported plot) is no column.
+  own <- s$layers[[i]]$mapping[[a]]
+  if (!is.null(own) && !identical(own, "")) return(if (is.na(own)) "" else own)
+  v <- s$mapping[[a]]
+  if (is.null(v) || is.na(v)) "" else v
 }
 
 #' @noRd
-.colour_off <- function(s) {
-  # NA in a layer's mapping is the "Applies to" opt-out: aes(colour = NULL).
-  which(vapply(s$layers, function(l) {
-    any(vapply(l$mapping[c("colour", "fill")], function(v) length(v) == 1 && is.na(v), logical(1)))
-  }, logical(1)))
+.colour_by <- function(s, i = 1L) {
+  col <- .layer_mapped(s, i, "colour")
+  if (nzchar(col)) col else .layer_mapped(s, i, "fill")
 }
 
 #' @noRd
 .colour_targets <- function(s) {
-  intersect(c("colour", "fill"), names(.drop_na(.drop_empty(s$mapping))))
+  # Colour and fill as any layer or the plot uses them: one scale each.
+  maps <- c(list(s$mapping), lapply(s$layers, `[[`, "mapping"))
+  intersect(c("colour", "fill"), unlist(lapply(maps, function(m) names(.drop_na(.drop_empty(m))))))
+}
+
+#' @noRd
+.aes_column <- function(s, a) {
+  # First column mapped to a anywhere; decides discrete vs. continuous.
+  maps <- c(list(s$mapping), lapply(s$layers, `[[`, "mapping"))
+  vals <- unlist(lapply(maps, function(m) .drop_na(.drop_empty(m))[[a]]))
+  .or_empty(vals[1])
 }
 
 #' @noRd
@@ -313,32 +331,52 @@
 }
 
 #' @noRd
-.apply_colour <- function(s, col, off, data) {
-  # Recomputes the whole colour setup from three facts: the column, the
-  # layers that opt out, and which of colour/fill the coloured layers draw
-  # with. Palette, entry names and title move along to the aesthetics now
-  # in use, so switching points to bars keeps the design.
-  pal    <- .colour_palette(s)
-  labs   <- .or_default(s$scales$colour$labels, s$scales$fill$labels)
-  title  <- .colour_title(s)
-  on     <- setdiff(seq_along(s$layers), off)
-  target <- if (nzchar(col)) unique(vapply(s$layers[on], function(l) .colour_aes(l$geom), character(1)))
-            else character(0)
-  disc   <- .is_discrete(data, col)
-  for (a in c("colour", "fill")) {
-    use <- a %in% target
-    s$mapping[[a]] <- if (use) col
-    s$labs[a]      <- list(if (use) title)
-    sc <- Filter(Negate(is.null), list(palette = pal, discrete = if (!is.null(pal)) disc,
-                                       labels = if (disc) labs))
-    s$scales[[a]]  <- if (use && length(sc)) sc
+.own_legend_aes <- function(s) {
+  # Colour, size and shape are chosen per layer. A plot-wide one (from an
+  # imported plot) moves into every layer that does not opt out of it, so
+  # editing one layer leaves the others looking as they did.
+  for (a in c("colour", "fill", "size", "shape")) {
+    v <- s$mapping[[a]]
     for (i in seq_along(s$layers)) {
-      cur <- s$layers[[i]]$mapping[[a]]
-      # Layers mapping a column of their own (imported) are left alone.
-      if (is.null(cur) || is.na(cur)) s$layers[[i]]$mapping[[a]] <- if (use && i %in% off) NA_character_
-      # A fixed colour from the picker would override the column: drop it.
-      if (use && !i %in% off) s$layers[[i]]$params[[a]] <- NULL
+      own <- s$layers[[i]]$mapping[[a]]
+      if (identical(own, NA_character_)) s$layers[[i]]$mapping[[a]] <- NULL
+      else if (is.null(own) && !is.null(v) && !is.na(v)) s$layers[[i]]$mapping[[a]] <- v
     }
+    s$mapping[[a]] <- NULL
+  }
+  s
+}
+
+#' @noRd
+.set_layer_colour <- function(s, i, col, data) {
+  # Layer i colours by col ("" = not by a column) with whichever of
+  # colour/fill its chart type draws with; a fixed colour from the picker
+  # would override the column, so it goes.
+  s <- .own_legend_aes(s)
+  a <- .colour_aes(s$layers[[i]]$geom)
+  s$layers[[i]]$mapping[c("colour", "fill")] <- NULL
+  if (nzchar(col)) {
+    s$layers[[i]]$mapping[[a]] <- col
+    s$layers[[i]]$params[[a]] <- NULL
+  }
+  .sync_colour_scales(s, data)
+}
+
+#' @noRd
+.sync_colour_scales <- function(s, data) {
+  # Palette, entry names and title are shared: they move along to colour
+  # and fill as the layers now use them, so switching points to bars keeps
+  # the design, and an aesthetic no layer uses leaves no scale behind.
+  sc    <- .or_default(s$scales$colour, s$scales$fill)
+  title <- .colour_title(s)
+  used  <- .colour_targets(s)
+  for (a in c("colour", "fill")) {
+    use <- a %in% used
+    x   <- sc
+    if (use && !is.null(x$palette)) x$discrete <- .is_discrete(data, .aes_column(s, a))
+    if (use && !.is_discrete(data, .aes_column(s, a))) x$labels <- NULL
+    s$scales[[a]] <- if (use && length(x)) x
+    s$labs[a]     <- list(if (use) title)
   }
   s
 }
@@ -351,7 +389,7 @@
   for (a in .colour_targets(s)) {
     sc <- .or_default(s$scales[[a]], list())
     sc[names(list(...))] <- list(...)
-    sc$discrete <- if (!is.null(sc$palette)) .is_discrete(data, .colour_by(s))
+    sc$discrete <- if (!is.null(sc$palette)) .is_discrete(data, .aes_column(s, a))
     sc <- Filter(Negate(is.null), sc)
     s$scales[[a]] <- if (length(sc)) sc
   }
@@ -364,8 +402,8 @@
 }
 
 #' @noRd
-.one_colour <- function(s) {
-  l <- s$layers[[1]]
+.one_colour <- function(s, i = 1L) {
+  l <- s$layers[[i]]
   v <- l$params[[.colour_aes(l$geom)]]
   if (is.character(v) && grepl("^#[0-9A-Fa-f]{6}$", v)) v else "#333333"
 }

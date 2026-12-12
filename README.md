@@ -43,16 +43,19 @@ argument it sets.
 
 | Menu        | What you set there                                                                                                                              |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Chart**   | One card per layer with any 'ggplot2' geom, its columns and parameters such as size, transparency and shape; reorder and delete layers; split into panels (facets). |
-| **Colours** | Colour by a column, palettes, size and shape by a column, and the legend: position, direction, titles and entry names.                          |
-| **Axes**    | One card per axis with title, range, log scale, tick marks, tick label angle and text style; swap the axes or make the plot round.              |
+| **Layer**   | The list of layers: add, drag to reorder, hide, copy, rename and delete. |
+| **Geom**    | For the chosen layer: any 'ggplot2' geom, its columns and parameters such as size, transparency and shape. |
+| **Colours** | For the chosen layer: colour by a column or one colour, size and shape by a column. For the whole plot: palette and the legend with position, direction, titles and entry names. |
+| **Axes**    | One card per axis with title, range, log scale, tick marks, tick label angle and text style; swap the axes or make the plot round; split into panels (facets). |
 | **Text**    | Title, subtitle and caption with size, face, colour and alignment; the size of all text.                                                        |
 | **Style**   | Presets (Minimal, Classic, Grey, Black & white, Light, Dark) and the one font for all text; under Custom, backgrounds, frame, grid lines, axis lines, tick marks, text colours, legend box and margin, each on top of the preset. |
 
 Above the plot:
 
 - **Undo / Redo** step back and forth through your changes. **Size** sets the
-  preview size in pixels.
+  preview size in pixels. The **layer button** next to it shows the layer
+  Geom and Colours change and switches to another one; in Axes, Text and
+  Style it is greyed out, as those change the whole plot.
 - **Save variant** keeps the current design (up to four). **Compare** shows
   all variants side by side; pick one to continue with it.
 

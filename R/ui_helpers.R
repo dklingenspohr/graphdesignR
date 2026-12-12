@@ -11,17 +11,11 @@
 #' @noRd
 .help_texts <- function() {
   c(
-    "section.Chart"      = "Chart type, the columns it shows and splitting into panels (layers, aes and facets in ggplot2).",
-    "section.Colours"    = "Colours by column, palettes and the legend (colour/fill scales and guides in ggplot2).",
-    "section.Axes"       = "Titles, ranges, tick marks and their labels per axis (x/y scales and coord in ggplot2).",
-    "section.Text"       = "Title, subtitle, caption and the font used for all text (labs and theme in ggplot2).",
-    "section.Style"      = "Overall look: backgrounds, grid lines, ready-made designs (theme in ggplot2).",
     "plot.size"          = "Size of the preview in pixels. Text sizes only look realistic at the size you will export.",
     "dataset"            = "Example data to try the app with.",
     "geom"               = "How each observation is drawn: points, bars, lines and so on. Hover a type in the list for an example.",
-    "layer.add"          = "Add another layer on top, e.g. points over boxplots or a smooth line over points.",
-    "layer.up"           = "Draw this layer earlier, so later layers cover it.",
-    "layer.down"         = "Draw this layer later, on top of the earlier ones.",
+    "layer.hide"         = "Show or hide this layer; a hidden layer is not drawn, but the axes keep its range (geom_blank() in the code).",
+    "layer.copy"         = "Copy this layer with all its settings.",
     "layer.delete"       = "Remove this layer.",
     "param.height"       = "Vertical jitter: how far points are moved up or down at random.",
     "param.size"         = "Size of points or text.",
@@ -44,8 +38,7 @@
     "aes.fill"           = "Column that sets the fill colour of bars, boxes and areas.",
     "aes.size"           = "Column that sets the size of points or text.",
     "colour.by"          = "Column whose values each get their own colour; points and lines are coloured, bars and areas filled.",
-    "colour.one"         = "One colour for every layer.",
-    "colour.applies"     = "Layers that take the colours; untick one to keep it in its plain colour.",
+    "colour.one"         = "One colour for the chosen layer.",
     "legend.show"        = "Show or hide the legend; the position is kept.",
     "legend.entries"     = "Rename the values shown in the legend; empty keeps the value.",
     "aes.shape"          = "Column that sets the point symbol; works best with few categories.",
@@ -103,11 +96,7 @@
     "style.hidden"       = "Show or hide this label in the plot; the text is kept.",
     "history.undo"       = "Undo the last change.",
     "history.redo"       = "Redo the change you just undid.",
-    "variant.save"       = "Keep the current design as a variant to compare later (up to four).",
-    "variant.compare"    = "Show the saved variants side by side and continue from one of them.",
-    "variant.delete"     = "Remove this variant.",
-    "app.done"           = "Close the app and return the plot to R: p <- graphdesignR(...) keeps it as a ggplot object.",
-    "app.done_png"       = "Close the app and return the plot as a PNG image at the preview size; save it with writeBin(as.vector(p), \"plot.png\")."
+    "variant.delete"     = "Remove this variant."
   )
 }
 
@@ -164,11 +153,9 @@
 
 #' @noRd
 .icon_button <- function(id, content, tip_key) {
-  # actionButton keeps Shiny's click counter; the tooltip wraps the button so
-  # icon-only controls still explain themselves.
-  btn <- shiny::actionButton(id, content, class = "gd-icon-btn")
-  tip <- .help_texts()[tip_key]
-  if (is.na(tip)) btn else bslib::tooltip(btn, unname(tip), placement = "top")
+  # actionButton keeps Shiny's click counter. No hover tooltip on buttons
+  # (User 2026-12-12); the help text stays as aria-label for screen readers.
+  shiny::actionButton(id, content, class = "gd-icon-btn", `aria-label` = unname(.help_texts()[tip_key]))
 }
 
 #' @noRd
@@ -272,7 +259,52 @@
         var el = document.getElementById(t.id);
         if (el) el.textContent = t.text;
       });
+      (m.value || []).forEach(function(v) {
+        var el = document.getElementById(v.id);
+        if (el) el.value = v.value;
+      });
     });
+  });
+
+  // Layer list: every row action goes to the one input the list names.
+  // Clicks on the name field only choose the row; the name is sent once
+  // it is left or Enter is pressed.
+  function gdAct(el, msg) {
+    var list = $(el).closest('.gd-llist');
+    msg.i = +$(el).closest('.gd-lrow').attr('data-i');
+    Shiny.setInputValue(list.attr('data-input'), msg, {priority: 'event'});
+  }
+  $(document).on('click', '.gd-lrow', function(e) {
+    var b = $(e.target).closest('[data-do]');
+    gdAct(this, {do: b.length ? b.attr('data-do') : 'sel'});
+  });
+  $(document).on('change', '.gd-lname', function() { gdAct(this, {do: 'name', v: this.value}); });
+  $(document).on('keydown', '.gd-lname', function(e) { if (e.key === 'Enter') this.blur(); });
+  // Drag and drop with the browser's own HTML5 events, no extra library.
+  var gdFrom = null;
+  $(document).on('dragstart', '.gd-lrow', function(e) {
+    // Dragging selected text out of the name field is not a row move.
+    if ($(e.target).is('input')) return;
+    gdFrom = +$(this).attr('data-i');
+    e.originalEvent.dataTransfer.effectAllowed = 'move';
+    e.originalEvent.dataTransfer.setData('text/plain', '');  // Firefox starts no drag without data
+    $(this).addClass('gd-dragging');
+  });
+  $(document).on('dragend', '.gd-lrow', function() {
+    $('.gd-lrow').removeClass('gd-dragging gd-drop-up gd-drop-down');
+  });
+  $(document).on('dragover', '.gd-lrow', function(e) {
+    e.preventDefault();
+    // The line shows where the row lands: above when moving up, below when down.
+    var to = +$(this).attr('data-i');
+    $('.gd-lrow').removeClass('gd-drop-up gd-drop-down');
+    if (gdFrom !== null && gdFrom !== to) $(this).addClass(to < gdFrom ? 'gd-drop-up' : 'gd-drop-down');
+  });
+  $(document).on('drop', '.gd-lrow', function(e) {
+    e.preventDefault();
+    var to = +$(this).attr('data-i');
+    if (gdFrom !== null && gdFrom !== to) gdAct($('.gd-lrow[data-i=' + gdFrom + ']')[0], {do: 'move', to: to});
+    gdFrom = null;
   });
 
   // Geom list: an example plot beside the hovered option, because the names

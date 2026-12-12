@@ -33,15 +33,18 @@
 #' close the app window, to return to R with the finished plot. Press Esc in the console to quit without a result.
 #'
 #' @section The app:
-#' The sidebar holds five menus in the order of work:
+#' The sidebar holds six menus in the order of work:
 #' \describe{
-#'   \item{Chart}{One card per layer with any ggplot2 geom, its columns and
-#'      parameters such as size, transparency and shape; reorder and delete
-#'      layers; split into panels (facets).}
-#'   \item{Colours}{Colour by a column, palettes, size and shape by a column,
-#'      and the legend: position, direction, titles and entry names.}
+#'   \item{Layer}{The list of layers: add, drag to reorder, hide, copy,
+#'      rename and delete.}
+#'   \item{Geom}{For the chosen layer: any ggplot2 geom, its columns and
+#'      parameters such as size, transparency and shape.}
+#'   \item{Colours}{For the chosen layer: colour by a column or one colour,
+#'      size and shape by a column. For the whole plot: palettes and the
+#'      legend with position, direction, titles and entry names.}
 #'   \item{Axes}{One card per axis with title, range, log scale, tick marks,
-#'      tick label angle and text style; swap the axes or make the plot round.}
+#'      tick label angle and text style; swap the axes or make the plot round;
+#'      split into panels (facets).}
 #'   \item{Text}{Title, subtitle and caption with size, face, colour and
 #'      alignment; the size of all text.}
 #'   \item{Style}{Presets (Minimal, Classic, Grey, Black & white, Light,
@@ -49,7 +52,8 @@
 #'      frame, grid lines, axis lines, tick marks, text colours, legend box
 #'      and margin on top of the preset.}
 #' }
-#' Above the plot, changes can be undone and redone, and up to four variants
+#' Above the plot, changes can be undone and redone, the layer that Geom and
+#' Colours change is chosen, and up to four variants
 #' can be saved and compared side by side. Below the plot, the code can be
 #' copied.
 #'

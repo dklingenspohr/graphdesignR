@@ -23,12 +23,12 @@ test_that("ui builds with and without dataset picker", {
   expect_s3_class(.build_app_ui(list(df = mtcars), picker = FALSE), "shiny.tag.list")
 })
 
-test_that("sidebar has the five menus in work order, size sits above the plot", {
+test_that("sidebar has the six menus in work order, size and layer sit above the plot", {
   html <- as.character(.build_app_ui(list(df = mtcars), picker = FALSE))
   tabs <- regmatches(html, gregexpr("(?<=data-value=\")[A-Za-z]+", html, perl = TRUE))[[1]]
-  expect_identical(unique(tabs), c("Chart", "Colours", "Axes", "Text", "Style"))
-  # The size fields sit in the plot toolbar, between redo and save variant.
-  pos <- sapply(c("redo", "plot_w", "save_variant"), function(i) regexpr(sprintf("id=\"%s\"", i), html))
+  expect_identical(unique(tabs), c("Layer", "Geom", "Colours", "Axes", "Text", "Style"))
+  # Size and the layer button sit in the plot toolbar, between redo and save variant.
+  pos <- sapply(c("redo", "plot_w", "gd-lpick", "save_variant"), function(i) regexpr(sprintf("id=\"%s\"", i), html))
   expect_false(is.unsorted(pos))
 })
 
@@ -45,6 +45,25 @@ test_that("changing aesthetics updates the code", {
     session$setInputs(`layer-a1_x` = "hp", `layer-a1_y` = "")
     session$elapse(301)
     expect_match(output$code, "aes(x = hp)", fixed = TRUE)
+  })
+})
+
+test_that("the toolbar picks the layer that geom and colours edit", {
+  shiny::testServer(.app_server(list(mtcars = mtcars), picker = FALSE), {
+    session$flushReact()
+    session$setInputs(`layers-add` = 1)
+    session$setInputs(layer_pick = 1)
+    session$setInputs(`colours-by` = "gear")
+    session$setInputs(layer_pick = 2)
+    session$setInputs(`layer-g2` = "line")
+    session$elapse(301)
+    expect_match(output$code, "geom_point(aes(colour = gear)) +\n  geom_line()", fixed = TRUE)
+    session$setInputs(layer_pick = 7)  # stale pick: ignored
+    session$setInputs(`layers-act` = list(do = "del", i = 2))
+    session$setInputs(`colours-by` = "")
+    session$elapse(301)
+    expect_no_match(output$code, "geom_line", fixed = TRUE)
+    expect_no_match(output$code, "gear", fixed = TRUE)
   })
 })
 

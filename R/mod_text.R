@@ -22,7 +22,7 @@
                   text)
   }
   shiny::tagList(
-    .mod_labels_ui(id, spec$labs, spec$label_style, which = .label_rows("text"), open = "title"),
+    .mod_labels_ui(id, spec$labs, spec$label_style, which = .label_rows("text")),
     shiny::div(class = "gd-group", "Size of all text"),
     shiny::div(class = "gd-col-row",
                shiny::tags$label(`for` = ns("base_size"), .with_tip("Size", "theme.base_size", gg = "base_size")),
