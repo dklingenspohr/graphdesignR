@@ -118,8 +118,9 @@
             "errorbarh", "bin2d", "density2d", "density2d_filled")
   # Reference lines take their position as a number; ggplot2 gives these
   # arguments no default, so they would get no control. NA = empty field.
-  refs  <- list(hline = list(yintercept = .ctl_numeric(NA, required = TRUE)),
-                vline = list(xintercept = .ctl_numeric(NA, required = TRUE)),
+  # A column (More options) can give the position instead, so not required.
+  refs  <- list(hline = list(yintercept = .ctl_numeric(NA)),
+                vline = list(xintercept = .ctl_numeric(NA)),
                 abline = list(intercept = .ctl_numeric(NA), slope = .ctl_numeric(NA)),
                 # Binning lives in the stat with a NULL default (30 bins).
                 bin_2d = list(bins = .ctl_numeric(NA), binwidth = .ctl_numeric(NA)),
@@ -166,6 +167,8 @@
     # Alternatives stay as "ymin|xmin": either one fills the requirement.
     need  <- if (inherits(l$stat, "StatIdentity")) l$geom$required_aes else l$stat$required_aes
     need  <- Filter(function(g) any(strsplit(g, "|", fixed = TRUE)[[1]] %in% .aes_names()), need)
+    # A reference line's position may come from its number field instead.
+    need  <- setdiff(need, c("xintercept", "yintercept"))
     label <- gsub("_", " ", g)
     out[[g]] <- list(label = paste0(toupper(substr(label, 1, 1)), substring(label, 2)),
                      aes = need, extra = extra, params = params, generic = TRUE,

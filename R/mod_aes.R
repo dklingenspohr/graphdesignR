@@ -17,7 +17,9 @@
 .aes_extra <- function() {
   # Shown in a layer card only while its chart type needs them (error bars,
   # segments, contours, qq), so cards stay short for the common ones.
-  c("ymin", "ymax", "xmin", "xmax", "xend", "yend", "z", "sample", "angle", "radius")
+  # Reference lines take a number (Geom) or one line per value of a column.
+  c("ymin", "ymax", "xmin", "xmax", "xend", "yend", "z", "sample", "angle", "radius",
+    "xintercept", "yintercept")
 }
 
 # ============================================================================ #

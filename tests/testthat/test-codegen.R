@@ -172,3 +172,22 @@ test_that("zoom and category names import", {
   expect_identical(spec$scales$y, list(limits = c(10, 30), zoom = TRUE))
   expect_match(.spec_to_code(spec), "coord_cartesian(ylim = c(10, 30))", fixed = TRUE)
 })
+
+test_that("reference lines take their position from a column", {
+  df <- data.frame(x = 1:10, y = 1:10, cut = c(3, 7))
+  spec <- .new_spec("df")
+  spec$mapping <- list(x = "x", y = "y")
+  spec$layers <- list(.new_layer("point"),
+                      modifyList(.new_layer("hline"), list(mapping = list(yintercept = "cut"),
+                                                           params = list(yintercept = 5))))
+  expect_null(.render_problem(spec, df))
+  code <- .spec_to_code(spec)
+  expect_match(code, "geom_hline(aes(yintercept = cut))", fixed = TRUE)
+  expect_true("yintercept" %in% .geom_info("hline")$extra)
+  expect_length(.geom_info("hline")$aes, 0)
+  b <- ggplot2::ggplot_build(.eval_code(code, df, "df"))
+  expect_setequal(b$data[[2]]$yintercept, c(3, 7))
+  # Neither number nor column: explained.
+  spec$layers[[2]] <- .new_layer("hline")
+  expect_match(.render_problem(spec, df), "or pick a column")
+})

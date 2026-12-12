@@ -351,6 +351,7 @@
               ymin = "Y from", ymax = "Y to", xmin = "X from", xmax = "X to",
               xend = "X end", yend = "Y end", z = "Height", sample = "Values",
               angle = "Angle", radius = "Length", colour = "Colour by", fill = "Fill by",
+              xintercept = "Lines at (column)", yintercept = "Lines at (column)",
               size = "Size by", shape = "Shape by")
   unname(ifelse(is.na(titles[a]), a, titles[a]))
 }

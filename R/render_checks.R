@@ -32,8 +32,8 @@
 
     # Reference lines take their position as a number in the layer card.
     pos <- c(hline = "yintercept", vline = "xintercept")[layer$geom]
-    if (!is.na(pos) && is.null(layer$params[[pos]])) {
-      return(sprintf("Cannot render: a %s line needs a position. Enter %s under Geom.",
+    if (!is.na(pos) && is.null(layer$params[[pos]]) && is.null(mapping[[pos]])) {
+      return(sprintf("Cannot render: a %s line needs a position. Enter %s under Geom, or pick a column for it under More options.",
                      if (pos == "yintercept") "horizontal" else "vertical", pos))
     }
 

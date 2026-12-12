@@ -52,6 +52,8 @@
     "aes.yend"           = "Column with the y position where each segment ends.",
     "aes.z"              = "Column with the height over an x/y grid, drawn as contour lines.",
     "aes.sample"         = "Column whose values are compared with a theoretical distribution.",
+    "aes.xintercept"     = "Column with x positions: one vertical line per value. Replaces the number under Geom.",
+    "aes.yintercept"     = "Column with y positions: one horizontal line per value. Replaces the number under Geom.",
     "aes.angle"          = "Column with the direction of each spoke, in radians.",
     "aes.radius"         = "Column with the length of each spoke.",
     "param.yintercept"   = "Height of the horizontal line on the y axis.",

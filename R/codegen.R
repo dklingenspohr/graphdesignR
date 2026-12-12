@@ -15,6 +15,12 @@
   # Hidden layers stay as geom_blank() (axes keep their range) unless they
   # could not render anyway: then they would break the visible plot.
   spec$layers <- Filter(function(l) !isTRUE(l$hidden) || .layer_complete(l, spec$mapping), spec$layers)
+  # A line position from a column replaces the number field: both would warn.
+  spec$layers <- lapply(spec$layers, function(l) {
+    mapped <- names(.drop_na(.drop_empty(c(spec$mapping, l$mapping))))
+    l$params[intersect(c("xintercept", "yintercept"), mapped)] <- NULL
+    l
+  })
   head  <- paste0("ggplot(", paste(c(.fmt_name(spec$data_name),
                                       .fmt_aes(spec$mapping)), collapse = ", "), ")")
   parts <- c(head,
@@ -77,8 +83,8 @@
   mapping[names(layer_map)] <- layer_map
   need <- .geom_catalog()[[layer$geom]]$aes
   pos  <- c(hline = "yintercept", vline = "xintercept")[layer$geom]
-  all(need %in% names(.drop_na(.drop_empty(mapping)))) &&
-    (is.na(pos) || !is.null(layer$params[[pos]]))
+  mapped <- names(.drop_na(.drop_empty(mapping)))
+  all(need %in% mapped) && (is.na(pos) || !is.null(layer$params[[pos]]) || pos %in% mapped)
 }
 
 #' @noRd
