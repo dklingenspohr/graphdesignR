@@ -143,6 +143,8 @@ remains small even if the underlying data set is large.
 
 ### Layer
 
+<table><tr><td valign="top">
+
 A graphic consists of one or more layers that are drawn on top of each other,
 for example points with a trend line. In the Layer menu, layers can be added,
 renamed, duplicated and deleted, and their drawing order is changed by drag
@@ -151,7 +153,15 @@ retain its range, so that the remaining graphic does not change its scale.
 The layer button above the plot determines which layer the Geom and Colours
 menus refer to.
 
+</td><td width="300" valign="top">
+
+<img src="man/figures/menu_layer.png" width="280" alt="The Layer menu">
+
+</td></tr></table>
+
 ### Geom
+
+<table><tr><td valign="top">
 
 The Geom menu defines the chart type of the selected layer and the columns it
 displays. The chart types are grouped by purpose (distribution, relationship,
@@ -165,7 +175,15 @@ size and shape, transparency, line width, number of bins, smoothing method or
 box width. Reference lines take their position either as a number or from a
 column.
 
+</td><td width="300" valign="top">
+
+<img src="man/figures/menu_geom.png" width="280" alt="The Geom menu">
+
+</td></tr></table>
+
 ### Colours
+
+<table><tr><td valign="top">
 
 Per layer, the Colours menu maps colour, size and shape to a column, or
 assigns a fixed colour to the layer. For the whole plot, it defines the
@@ -173,7 +191,15 @@ palette (ColorBrewer and viridis, for categorical and continuous data), the
 position and direction of the legend, legend titles and the labels of the
 legend entries.
 
+</td><td width="300" valign="top">
+
+<img src="man/figures/menu_colours.png" width="280" alt="The Colours menu">
+
+</td></tr></table>
+
 ### Axes
+
+<table><tr><td valign="top">
 
 Each axis is edited in a separate card: title and its text style, range,
 logarithmic scale, tick marks and their labels, and the angle of the tick
@@ -191,13 +217,29 @@ For both axes, the menu also provides swapping x and y, polar coordinates and
 the division of the graphic into panels by one or two columns (facets) with
 fixed or free ranges.
 
+</td><td width="300" valign="top">
+
+<img src="man/figures/menu_axes.png" width="280" alt="The Axes menu">
+
+</td></tr></table>
+
 ### Text
+
+<table><tr><td valign="top">
 
 Title, subtitle and caption are entered with their own style options (size,
 bold, italic, colour, alignment). The base size scales all text of the
 graphic.
 
+</td><td width="300" valign="top">
+
+<img src="man/figures/menu_text.png" width="280" alt="The Text menu">
+
+</td></tr></table>
+
 ### Style
+
+<table><tr><td valign="top">
 
 The Style menu defines the overall appearance. Presets correspond to the
 complete themes of 'ggplot2' (Grey as the default, Minimal, Classic, Black
@@ -206,6 +248,12 @@ backgrounds, frame, grid lines, axis lines, tick marks, text colours, legend
 box and margins can be switched off or changed in colour and width; these
 changes are applied on top of the selected preset. The menu also sets the
 direction of the grid lines and one font for all text.
+
+</td><td width="300" valign="top">
+
+<img src="man/figures/menu_style.png" width="280" alt="The Style menu">
+
+</td></tr></table>
 
 ## Beyond the basics
 
