@@ -5,3 +5,4 @@
 *.Rcheck/
 *.tar.gz
 tests/testthat/_problems/
+icm/
