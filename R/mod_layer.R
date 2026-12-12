@@ -85,7 +85,7 @@
         i <- i
         watch(paste0("g", i), function(v) edit(i, function(s) {
           if (identical(s$layers[[i]]$geom, v)) return(NULL)
-          .switch_geom(s, i, v)
+          .switch_geom(s, i, v, datasets[[s$data_name]])
         }))
         for (a in .card_aes()) local({
           a <- a
@@ -297,7 +297,7 @@
 }
 
 #' @noRd
-.switch_geom <- function(s, i, geom) {
+.switch_geom <- function(s, i, geom, data = NULL) {
   # A new geom starts with clean parameters: most do not carry over (bins
   # means nothing to a point layer) and stale ones break code.
   new <- .new_layer(geom)
@@ -309,6 +309,13 @@
   s$layers[[i]] <- new
   # Dropping a global aesthetic is only safe when no other layer uses it.
   if (length(s$layers) == 1) for (a in c(gone, .geom_info(geom)$drop)) s$mapping[[a]] <- NULL
+  # Back from bars or a histogram (which dropped y) to a type that needs y:
+  # y returns with the default column, not x again, instead of an error.
+  needs_y <- "y" %in% unlist(strsplit(.geom_info(geom)$aes, "|", fixed = TRUE))
+  if (needs_y && !is.null(data) && is.null(s$mapping$y) && is.null(new$mapping$y)) {
+    cand <- setdiff(names(data)[vapply(data, is.numeric, logical(1))], s$mapping$x)
+    s$mapping$y <- if (length(cand)) cand[1] else .default_mapping(data)$y
+  }
   s
 }
 

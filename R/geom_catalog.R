@@ -120,7 +120,10 @@
   # arguments no default, so they would get no control. NA = empty field.
   refs  <- list(hline = list(yintercept = .ctl_numeric(NA, required = TRUE)),
                 vline = list(xintercept = .ctl_numeric(NA, required = TRUE)),
-                abline = list(intercept = .ctl_numeric(NA), slope = .ctl_numeric(NA)))
+                abline = list(intercept = .ctl_numeric(NA), slope = .ctl_numeric(NA)),
+                # Binning lives in the stat with a NULL default (30 bins).
+                bin_2d = list(bins = .ctl_numeric(NA), binwidth = .ctl_numeric(NA)),
+                hex    = list(bins = .ctl_numeric(NA), binwidth = .ctl_numeric(NA)))
   enums <- list(direction = c("hv", "vh", "mid"), binaxis = c("x", "y"),
                 stackdir = c("up", "down", "center", "centerwhole"),
                 method = c("dotdensity", "histodot"), contour_var = c("density", "ndensity", "count"),

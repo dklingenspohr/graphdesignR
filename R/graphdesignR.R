@@ -200,8 +200,14 @@ graphdesignR <- function(x = NULL) {
 .default_mapping <- function(data) {
   # Start with something drawable instead of an empty plot: the first two
   # numeric columns, falling back to the first two columns of any type.
+  # A date column goes on x first: data over time is read left to right.
   num  <- names(data)[vapply(data, is.numeric, logical(1))]
+  date <- names(data)[vapply(data, function(v) inherits(v, c("Date", "POSIXt")), logical(1))]
+  # ponytail: a numeric column named date/time counts too (txhousing's decimal year)
+  date <- c(date, intersect(c("date", "time"), num))
   cols <- if (length(num) >= 2) num else names(data)
+  # Its y skips parts of the date (year, month), they would plot time against time.
+  if (length(date)) cols <- unique(c(date[1], setdiff(num, c("year", "month", "day")), num, names(data)))
   list(x = cols[1], y = if (length(cols) >= 2) cols[2] else NULL)
 }
 

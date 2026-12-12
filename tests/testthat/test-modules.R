@@ -739,3 +739,31 @@ test_that("chart types are grouped by purpose and each has a group", {
   card <- as.character(.layer_card(shiny::NS("layer"), 1L, s, mtcars))
   expect_match(card, "Search chart types", fixed = TRUE)
 })
+
+test_that("y comes back when switching from bars to points", {
+  s <- .init_spec("mtcars", mtcars)
+  s <- .switch_geom(s, 1, "bar", mtcars)
+  expect_null(s$mapping$y)
+  s <- .switch_geom(s, 1, "point", mtcars)
+  expect_identical(s$mapping$y, "cyl")  # first numeric column that is not x
+  expect_null(.render_problem(s, mtcars))
+  # Types without y (density) leave it unset.
+  expect_null(.switch_geom(.switch_geom(s, 1, "bar", mtcars), 1, "density", mtcars)$mapping$y)
+})
+
+test_that("the default mapping puts a date column on x", {
+  expect_identical(.default_mapping(ggplot2::economics), list(x = "date", y = "pce"))
+  expect_identical(.default_mapping(ggplot2::txhousing), list(x = "date", y = "sales"))
+  expect_identical(.default_mapping(mtcars), list(x = "mpg", y = "cyl"))
+})
+
+test_that("bin_2d and hex get bins and binwidth fields", {
+  for (g in c("bin_2d", "hex")) expect_true(all(c("bins", "binwidth") %in% names(.geom_info(g)$params)))
+  s <- .init_spec("mtcars", mtcars)
+  s$layers[[1]] <- modifyList(.new_layer("bin_2d"), list(params = list(bins = 10)))
+  code <- .spec_to_code(s)
+  expect_match(code, "geom_bin_2d(bins = 10)", fixed = TRUE)
+  expect_no_error(ggplot2::ggplot_build(.eval_code(code, mtcars, "mtcars")))
+  s$layers[[1]]$params <- list()
+  expect_match(.spec_to_code(s), "geom_bin_2d()", fixed = TRUE)
+})
