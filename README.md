@@ -41,7 +41,7 @@ To cite the graphdesignR package, you can use:
 
 You can also access the preferred citation as well as the BibTeX entry via R:
 
-``` r
+```r
 citation("graphdesignR")
 ```
 
@@ -50,7 +50,7 @@ citation("graphdesignR")
 To install the latest development version of `graphdesignR` directly from
 [GitHub](https://github.com/dklingenspohr/graphdesignR) use:
 
-``` r
+```r
 library(remotes) # Install R packages from remote repositories
 remotes::install_github("dklingenspohr/graphdesignR")
 ```
@@ -59,7 +59,7 @@ remotes::install_github("dklingenspohr/graphdesignR")
 
 First, load the package:
 
-``` r
+```r
 library(graphdesignR) # design ggplot2 graphics interactively
 ```
 
@@ -80,7 +80,7 @@ The workflow of the package follows a simple rule:
 To design a new graphic, we provide a data frame and assign the result to an
 object:
 
-``` r
+```r
 library(ggplot2) # provides the example data set mpg
 
 p <- graphdesignR(mpg)
@@ -98,7 +98,7 @@ Often, a first version of a figure already exists in code. We can provide
 this ggplot object as input to continue the design process in the
 application.
 
-``` r
+```r
 old <- ggplot(mpg, aes(displ, hwy, colour = drv)) +
   geom_point()
 
@@ -120,27 +120,21 @@ workspace, the generated code refers to them by name.
 
 Called without input, `graphdesignR()` lets us choose the data inside the
 application. The selection lists all data frames of the current workspace
-under *Your Workspace*, followed by the example data sets `mtcars`, `iris`,
+under _Your Workspace_, followed by the example data sets `mtcars`, `iris`,
 `mpg`, `diamonds` and `economics`. Data from the workspace are only read and
 never modified.
 
-``` r
+```r
 graphdesignR()
 ```
 
-#### Arguments of graphdesignR()
-
-| Argument | Default | Description |
-|----|----|----|
-| `x` | `NULL` | A data frame, a ggplot object whose data are part of the plot, or `NULL` to choose the data inside the application. |
-
 #### Return value
 
-| Button | Returned object | Saving the result |
-|----|----|----|
-| `ggplot` (or closing the window) | ggplot object containing only the columns the plot uses | `ggplot2::ggsave("plot.png", p)` in any format and size; the object can be edited further |
-| `PNG` | PNG file at the preview size and double pixel density, as raw bytes | `writeBin(as.vector(p), "plot.png")` |
-| `SVG` | SVG file at the preview size, as raw bytes | `writeBin(as.vector(p), "plot.svg")` |
+| Button                           | Returned object                                                     | Saving the result                                                                         |
+| -------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `ggplot` (or closing the window) | ggplot object containing only the columns the plot uses             | `ggplot2::ggsave("plot.png", p)` in any format and size; the object can be edited further |
+| `PNG`                            | PNG file at the preview size and double pixel density, as raw bytes | `writeBin(as.vector(p), "plot.png")`                                                      |
+| `SVG`                            | SVG file at the preview size, as raw bytes                          | `writeBin(as.vector(p), "plot.svg")`                                                      |
 
 Because the returned ggplot object only contains the columns it uses, it
 remains small even if the underlying data set is large.
@@ -165,7 +159,7 @@ comparison, development over time, heatmaps, reference lines, shapes and
 text) and can be searched by name or by their 'ggplot2' name, for example
 `smooth` or `col`. All available chart types are listed
 [below](#chart-types). Required columns are marked; additional columns such
-as groups, labels or the ends of error bars are found under *More options*.
+as groups, labels or the ends of error bars are found under _More options_.
 Below the columns, the options of the chart type are set, for instance point
 size and shape, transparency, line width, number of bins, smoothing method or
 box width. Reference lines take their position either as a number or from a
@@ -186,7 +180,7 @@ logarithmic scale, tick marks and their labels, and the angle of the tick
 labels. Two options deserve particular attention:
 
 - **Zoom only.** By default, values outside the specified range are removed
-  before statistics are computed. With *Zoom only*, the range only crops the
+  before statistics are computed. With _Zoom only_, the range only crops the
   view (`coord_cartesian()`), so that box plots, densities and trend lines are
   still computed from all observations.
 - **Renaming categories.** On a categorical axis, the custom tick marks list
@@ -207,7 +201,7 @@ graphic.
 
 The Style menu defines the overall appearance. Presets correspond to the
 complete themes of 'ggplot2' (Grey as the default, Minimal, Classic, Black
-and white, Light, Dark). Under *Custom*, individual elements such as
+and white, Light, Dark). Under _Custom_, individual elements such as
 backgrounds, frame, grid lines, axis lines, tick marks, text colours, legend
 box and margins can be switched off or changed in colour and width; these
 changes are applied on top of the selected preset. The menu also sets the
@@ -241,9 +235,9 @@ final figure, so that text sizes can be judged realistically.
 Several chart types can be combined in one graphic. A raincloud plot, for
 example, consists of a half-eye, a narrow box plot and dots:
 
-1. Set the first layer to *Half-eye (ggdist)* with x = `drv` and y = `hwy`.
-2. Add a second layer with *Box plot* and reduce its width.
-3. Add a third layer with *Dots (ggdist)* on the opposite side.
+1. Set the first layer to _Half-eye (ggdist)_ with x = `drv` and y = `hwy`.
+2. Add a second layer with _Box plot_ and reduce its width.
+3. Add a third layer with _Dots (ggdist)_ on the opposite side.
 
 Each layer is selected with the layer button and coloured separately.
 
@@ -252,67 +246,67 @@ Each layer is selected with the layer button and coloured separately.
 Every chart type writes the 'ggplot2' function shown. The pictures are the
 examples the application shows when hovering over an entry in the list.
 
-| Picture | In the app | Function |
-| :---: | --- | --- |
-| **Distribution** | | |
-| <img src="inst/www/geoms/histogram.png" width="120" alt="Histogram"> | Histogram | `geom_histogram()` |
-| <img src="inst/www/geoms/density.png" width="120" alt="Density curve"> | Density curve | `geom_density()` |
-| <img src="inst/www/geoms/boxplot.png" width="120" alt="Box plot"> | Box plot | `geom_boxplot()` |
-| <img src="inst/www/geoms/violin.png" width="120" alt="Violin"> | Violin | `geom_violin()` |
-| <img src="inst/www/geoms/freqpoly.png" width="120" alt="Freqpoly"> | Freqpoly | `geom_freqpoly()` |
-| <img src="inst/www/geoms/dotplot.png" width="120" alt="Dotplot"> | Dotplot | `geom_dotplot()` |
-| <img src="inst/www/geoms/qq.png" width="120" alt="Qq"> | Qq | `geom_qq()` |
-| <img src="inst/www/geoms/qq_line.png" width="120" alt="Qq line"> | Qq line | `geom_qq_line()` |
-| <img src="inst/www/geoms/rug.png" width="120" alt="Rug"> | Rug | `geom_rug()` |
-| <img src="inst/www/geoms/halfeye.png" width="120" alt="Half-eye (ggdist)"> | Half-eye (ggdist) | `ggdist::stat_halfeye()` |
-| <img src="inst/www/geoms/slab.png" width="120" alt="Density slab (ggdist)"> | Density slab (ggdist) | `ggdist::stat_slab()` |
-| <img src="inst/www/geoms/dots.png" width="120" alt="Dots (ggdist)"> | Dots (ggdist) | `ggdist::stat_dots()` |
+|                                          Picture                                           | In the app                  | Function                       |
+| :----------------------------------------------------------------------------------------: | --------------------------- | ------------------------------ |
+|                                      **Distribution**                                      |                             |                                |
+|            <img src="inst/www/geoms/histogram.png" width="120" alt="Histogram">            | Histogram                   | `geom_histogram()`             |
+|           <img src="inst/www/geoms/density.png" width="120" alt="Density curve">           | Density curve               | `geom_density()`               |
+|             <img src="inst/www/geoms/boxplot.png" width="120" alt="Box plot">              | Box plot                    | `geom_boxplot()`               |
+|               <img src="inst/www/geoms/violin.png" width="120" alt="Violin">               | Violin                      | `geom_violin()`                |
+|             <img src="inst/www/geoms/freqpoly.png" width="120" alt="Freqpoly">             | Freqpoly                    | `geom_freqpoly()`              |
+|              <img src="inst/www/geoms/dotplot.png" width="120" alt="Dotplot">              | Dotplot                     | `geom_dotplot()`               |
+|                   <img src="inst/www/geoms/qq.png" width="120" alt="Qq">                   | Qq                          | `geom_qq()`                    |
+|              <img src="inst/www/geoms/qq_line.png" width="120" alt="Qq line">              | Qq line                     | `geom_qq_line()`               |
+|                  <img src="inst/www/geoms/rug.png" width="120" alt="Rug">                  | Rug                         | `geom_rug()`                   |
+|         <img src="inst/www/geoms/halfeye.png" width="120" alt="Half-eye (ggdist)">         | Half-eye (ggdist)           | `ggdist::stat_halfeye()`       |
+|        <img src="inst/www/geoms/slab.png" width="120" alt="Density slab (ggdist)">         | Density slab (ggdist)       | `ggdist::stat_slab()`          |
+|            <img src="inst/www/geoms/dots.png" width="120" alt="Dots (ggdist)">             | Dots (ggdist)               | `ggdist::stat_dots()`          |
 | <img src="inst/www/geoms/pointinterval.png" width="120" alt="Point and interval (ggdist)"> | Point and interval (ggdist) | `ggdist::stat_pointinterval()` |
-| **Relationship** | | |
-| <img src="inst/www/geoms/point.png" width="120" alt="Points"> | Points | `geom_point()` |
-| <img src="inst/www/geoms/jitter.png" width="120" alt="Jittered points"> | Jittered points | `geom_jitter()` |
-| <img src="inst/www/geoms/smooth.png" width="120" alt="Trend line"> | Trend line | `geom_smooth()` |
-| <img src="inst/www/geoms/count.png" width="120" alt="Count"> | Count | `geom_count()` |
-| <img src="inst/www/geoms/quantile.png" width="120" alt="Quantile"> | Quantile | `geom_quantile()` |
-| <img src="inst/www/geoms/bin_2d.png" width="120" alt="Bin 2d"> | Bin 2d | `geom_bin_2d()` |
-| <img src="inst/www/geoms/hex.png" width="120" alt="Hex"> | Hex | `geom_hex()` |
-| <img src="inst/www/geoms/density_2d.png" width="120" alt="Density 2d"> | Density 2d | `geom_density_2d()` |
-| <img src="inst/www/geoms/density_2d_filled.png" width="120" alt="Density 2d filled"> | Density 2d filled | `geom_density_2d_filled()` |
-| **Comparison** | | |
-| <img src="inst/www/geoms/col.png" width="120" alt="Columns (values)"> | Columns (values) | `geom_col()` |
-| <img src="inst/www/geoms/bar.png" width="120" alt="Bars (counts)"> | Bars (counts) | `geom_bar()` |
-| <img src="inst/www/geoms/pointrange.png" width="120" alt="Pointrange"> | Pointrange | `geom_pointrange()` |
-| <img src="inst/www/geoms/errorbar.png" width="120" alt="Errorbar"> | Errorbar | `geom_errorbar()` |
-| <img src="inst/www/geoms/crossbar.png" width="120" alt="Crossbar"> | Crossbar | `geom_crossbar()` |
-| <img src="inst/www/geoms/linerange.png" width="120" alt="Linerange"> | Linerange | `geom_linerange()` |
-| **Over time** | | |
-| <img src="inst/www/geoms/line.png" width="120" alt="Line"> | Line | `geom_line()` |
-| <img src="inst/www/geoms/area.png" width="120" alt="Area"> | Area | `geom_area()` |
-| <img src="inst/www/geoms/step.png" width="120" alt="Step"> | Step | `geom_step()` |
-| <img src="inst/www/geoms/ribbon.png" width="120" alt="Ribbon"> | Ribbon | `geom_ribbon()` |
-| <img src="inst/www/geoms/path.png" width="120" alt="Path"> | Path | `geom_path()` |
-| **Heatmaps and grids** | | |
-| <img src="inst/www/geoms/tile.png" width="120" alt="Tiles"> | Tiles | `geom_tile()` |
-| <img src="inst/www/geoms/raster.png" width="120" alt="Raster"> | Raster | `geom_raster()` |
-| <img src="inst/www/geoms/contour.png" width="120" alt="Contour"> | Contour | `geom_contour()` |
-| <img src="inst/www/geoms/contour_filled.png" width="120" alt="Contour filled"> | Contour filled | `geom_contour_filled()` |
-| **Reference lines** | | |
-| <img src="inst/www/geoms/hline.png" width="120" alt="Hline"> | Hline | `geom_hline()` |
-| <img src="inst/www/geoms/vline.png" width="120" alt="Vline"> | Vline | `geom_vline()` |
-| <img src="inst/www/geoms/abline.png" width="120" alt="Abline"> | Abline | `geom_abline()` |
-| **Shapes and text** | | |
-| <img src="inst/www/geoms/text.png" width="120" alt="Text labels"> | Text labels | `geom_text()` |
-| <img src="inst/www/geoms/label.png" width="120" alt="Label"> | Label | `geom_label()` |
-| <img src="inst/www/geoms/segment.png" width="120" alt="Segment"> | Segment | `geom_segment()` |
-| <img src="inst/www/geoms/curve.png" width="120" alt="Curve"> | Curve | `geom_curve()` |
-| <img src="inst/www/geoms/rect.png" width="120" alt="Rect"> | Rect | `geom_rect()` |
-| <img src="inst/www/geoms/polygon.png" width="120" alt="Polygon"> | Polygon | `geom_polygon()` |
-| <img src="inst/www/geoms/spoke.png" width="120" alt="Spoke"> | Spoke | `geom_spoke()` |
+|                                      **Relationship**                                      |                             |                                |
+|               <img src="inst/www/geoms/point.png" width="120" alt="Points">                | Points                      | `geom_point()`                 |
+|          <img src="inst/www/geoms/jitter.png" width="120" alt="Jittered points">           | Jittered points             | `geom_jitter()`                |
+|             <img src="inst/www/geoms/smooth.png" width="120" alt="Trend line">             | Trend line                  | `geom_smooth()`                |
+|                <img src="inst/www/geoms/count.png" width="120" alt="Count">                | Count                       | `geom_count()`                 |
+|             <img src="inst/www/geoms/quantile.png" width="120" alt="Quantile">             | Quantile                    | `geom_quantile()`              |
+|               <img src="inst/www/geoms/bin_2d.png" width="120" alt="Bin 2d">               | Bin 2d                      | `geom_bin_2d()`                |
+|                  <img src="inst/www/geoms/hex.png" width="120" alt="Hex">                  | Hex                         | `geom_hex()`                   |
+|           <img src="inst/www/geoms/density_2d.png" width="120" alt="Density 2d">           | Density 2d                  | `geom_density_2d()`            |
+|    <img src="inst/www/geoms/density_2d_filled.png" width="120" alt="Density 2d filled">    | Density 2d filled           | `geom_density_2d_filled()`     |
+|                                       **Comparison**                                       |                             |                                |
+|           <img src="inst/www/geoms/col.png" width="120" alt="Columns (values)">            | Columns (values)            | `geom_col()`                   |
+|             <img src="inst/www/geoms/bar.png" width="120" alt="Bars (counts)">             | Bars (counts)               | `geom_bar()`                   |
+|           <img src="inst/www/geoms/pointrange.png" width="120" alt="Pointrange">           | Pointrange                  | `geom_pointrange()`            |
+|             <img src="inst/www/geoms/errorbar.png" width="120" alt="Errorbar">             | Errorbar                    | `geom_errorbar()`              |
+|             <img src="inst/www/geoms/crossbar.png" width="120" alt="Crossbar">             | Crossbar                    | `geom_crossbar()`              |
+|            <img src="inst/www/geoms/linerange.png" width="120" alt="Linerange">            | Linerange                   | `geom_linerange()`             |
+|                                       **Over time**                                        |                             |                                |
+|                 <img src="inst/www/geoms/line.png" width="120" alt="Line">                 | Line                        | `geom_line()`                  |
+|                 <img src="inst/www/geoms/area.png" width="120" alt="Area">                 | Area                        | `geom_area()`                  |
+|                 <img src="inst/www/geoms/step.png" width="120" alt="Step">                 | Step                        | `geom_step()`                  |
+|               <img src="inst/www/geoms/ribbon.png" width="120" alt="Ribbon">               | Ribbon                      | `geom_ribbon()`                |
+|                 <img src="inst/www/geoms/path.png" width="120" alt="Path">                 | Path                        | `geom_path()`                  |
+|                                   **Heatmaps and grids**                                   |                             |                                |
+|                <img src="inst/www/geoms/tile.png" width="120" alt="Tiles">                 | Tiles                       | `geom_tile()`                  |
+|               <img src="inst/www/geoms/raster.png" width="120" alt="Raster">               | Raster                      | `geom_raster()`                |
+|              <img src="inst/www/geoms/contour.png" width="120" alt="Contour">              | Contour                     | `geom_contour()`               |
+|       <img src="inst/www/geoms/contour_filled.png" width="120" alt="Contour filled">       | Contour filled              | `geom_contour_filled()`        |
+|                                    **Reference lines**                                     |                             |                                |
+|                <img src="inst/www/geoms/hline.png" width="120" alt="Hline">                | Hline                       | `geom_hline()`                 |
+|                <img src="inst/www/geoms/vline.png" width="120" alt="Vline">                | Vline                       | `geom_vline()`                 |
+|               <img src="inst/www/geoms/abline.png" width="120" alt="Abline">               | Abline                      | `geom_abline()`                |
+|                                    **Shapes and text**                                     |                             |                                |
+|             <img src="inst/www/geoms/text.png" width="120" alt="Text labels">              | Text labels                 | `geom_text()`                  |
+|                <img src="inst/www/geoms/label.png" width="120" alt="Label">                | Label                       | `geom_label()`                 |
+|              <img src="inst/www/geoms/segment.png" width="120" alt="Segment">              | Segment                     | `geom_segment()`               |
+|                <img src="inst/www/geoms/curve.png" width="120" alt="Curve">                | Curve                       | `geom_curve()`                 |
+|                 <img src="inst/www/geoms/rect.png" width="120" alt="Rect">                 | Rect                        | `geom_rect()`                  |
+|              <img src="inst/www/geoms/polygon.png" width="120" alt="Polygon">              | Polygon                     | `geom_polygon()`               |
+|                <img src="inst/www/geoms/spoke.png" width="120" alt="Spoke">                | Spoke                       | `geom_spoke()`                 |
 
 The 'ggdist' chart types require the 'ggdist' package
 (`install.packages("ggdist")`). The code calls them as `ggdist::...()`, so
 that no `library(ggdist)` is needed. Chart types added in newer versions of
-'ggplot2' are listed under *Other*.
+'ggplot2' are listed under _Other_.
 
 ## License
 
