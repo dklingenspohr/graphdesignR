@@ -9,8 +9,8 @@ bibentry(
   note    = "R package",
   url     = "https://github.com/dklingenspohr/graphdesignR",
   textVersion = paste0(
-    "Klingenspohr, D. (2026). graphdesignR: Interactive design of ggplot2 ",
-    "graphics (Version ", meta$Version, ") [R package]. ",
+    "Klingenspohr, D. (2026). graphdesignR: Interactive Graph designer ",
+    "for R (Version ", meta$Version, ") [R package]. ",
     "https://github.com/dklingenspohr/graphdesignR"
   )
 )

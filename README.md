@@ -1,270 +1,373 @@
 # graphdesignR
 
-Design 'ggplot2' graphics with point-and-click controls instead of editing
-code over and over. graphdesignR opens a 'shiny' app that previews every
-change right away and shows the matching, reproducible 'ggplot2' code, ready
-to copy into your script.
+R package to facilitate the design of publication-ready 'ggplot2' graphics.
+
+The goal of the graphdesignR package is to provide an interactive
+environment in which 'ggplot2' graphics can be designed without repeatedly
+editing, re-running and inspecting code. In empirical research, figures are
+rarely produced in a single attempt: chart types, scales, colours, labels and
+the overall layout are usually refined over many iterations until a figure
+meets the requirements of a paper, thesis or presentation. graphdesignR
+offers a Shiny application that can be run within R, in which every setting
+is changed through a graphical control and the result is previewed
+immediately.
+
+At the same time, the package does not replace code. Every change is
+translated into plain 'ggplot2' code, which is displayed in the application
+and can be copied into a script. The code is exactly the code that draws the
+preview, contains only the settings that differ from the 'ggplot2' defaults,
+and requires nothing but `library(ggplot2)` and the data. Figures designed
+with graphdesignR therefore remain fully reproducible and independent of the
+package.
+
+The package provides one function:
+
+- `graphdesignR()` opens the application, either with example data, with a
+  data frame or with an existing ggplot object, and returns the finished
+  graphic as a ggplot object, a PNG or an SVG file.
+
+I present a short step-by-step guide as well as the functionality of the
+application in more detail below.
 
 ![The graphdesignR app with an imported scatter plot](man/figures/app.png)
 
-- **No lock-in:** the code is plain 'ggplot2'. It needs only
-  `library(ggplot2)` and your data, and it is exactly the code that draws the
-  preview.
-- **Short code:** only settings you changed appear; defaults stay out.
-- **Everyday words:** controls say "Colour by" or "Zoom only". Each tooltip
-  names the 'ggplot2' function or argument behind it, so you learn the code
-  as you go.
+## How to cite this package
+
+To cite the graphdesignR package, you can use:
+
+> Klingenspohr, D. (2026). graphdesignR: Interactive Graph designer for R
+> (Version 0.1.0) [R package].
+> <https://github.com/dklingenspohr/graphdesignR>
+
+You can also access the preferred citation as well as the BibTeX entry via R:
+
+``` r
+citation("graphdesignR")
+```
 
 ## Installation
 
-```r
-# install.packages("remotes")
+To install the latest development version of `graphdesignR` directly from
+[GitHub](https://github.com/dklingenspohr/graphdesignR) use:
+
+``` r
+library(remotes) # Install R packages from remote repositories
 remotes::install_github("dklingenspohr/graphdesignR")
 ```
 
-## Getting started
+## How to use this package
 
-```r
-library(graphdesignR)
+First, load the package:
 
-# Pick a data frame from your workspace or an example dataset in the app
-graphdesignR()
+``` r
+library(graphdesignR) # design ggplot2 graphics interactively
+```
 
-# Start with your own data
-p <- graphdesignR(mtcars)
+In the following, we exemplify the workflow of the package using the `mpg`
+data set, which is included in 'ggplot2' and contains fuel economy data of
+234 cars.
 
-# Continue designing an existing plot
-library(ggplot2)
-old <- ggplot(mpg, aes(displ, hwy, colour = drv)) + geom_point()
+The workflow of the package follows a simple rule:
+
+1. Start the design process with `graphdesignR()`, providing either a data
+   frame or an existing ggplot object as input. Design the graphic in the
+   application and return it via one of the `Save and Exit` buttons.
+2. Copy the generated code from the application into your script, or
+   continue working with the returned object in R.
+
+### Starting from data
+
+We start with a data frame and assign the result of the function call to an
+object, so that the finished graphic is available in R afterwards.
+
+``` r
+library(ggplot2) # provides the example data set mpg
+
+p <- graphdesignR(mpg)
+```
+
+The application opens in the RStudio viewer or in the browser. Initially, it
+draws a scatter plot of the first two numeric columns. If the data contain a
+date column, it is placed on the x axis, as data over time are commonly read
+from left to right. In the following, we design a scatter plot of engine
+displacement (`displ`) against highway fuel economy (`hwy`), coloured by the
+type of drive (`drv`), and add a linear trend line per group:
+
+1. **Geom:** keep *Points* and set the y axis to `hwy`.
+2. **Colours:** set *Colour by* to `drv` and choose a palette.
+3. **Layer:** add a second layer; in **Geom**, set it to *Trend line* with the
+   method `lm`, and in **Colours**, colour it by `drv` as well, so that one
+   line is fitted per group.
+4. **Text** and **Axes:** add a title and descriptive axis titles.
+5. **Style:** choose a preset such as *Classic* for a print figure.
+
+The sidebar of the application consists of six menus, which are arranged in
+the order in which a graphic is usually built. Each menu is described in
+detail [below](#the-menus-of-the-application). All settings are reflected in
+the preview and in the code panel below the plot.
+
+We can end the design process at any point by clicking one of the
+`Save and Exit` buttons. The application closes and the function returns the
+graphic.
+
+``` r
+p
+ggsave("hwy_displ.png", p, width = 16, height = 10, units = "cm")
+```
+
+If the result was not assigned to an object, it is printed and remains
+available as `.Last.value` until the next command is executed:
+
+``` r
+p <- .Last.value
+```
+
+### Starting from an existing plot
+
+Often, a first version of a figure already exists in code. We can provide
+this ggplot object as input to continue the design process in the
+application.
+
+``` r
+old <- ggplot(mpg, aes(displ, hwy, colour = drv)) +
+  geom_point()
+
 p <- graphdesignR(old)
 ```
 
-The app opens in the RStudio viewer or your browser. Its sidebar has six
-menus in the order people usually work. The plot is on the right, and the
-code is in the bar below the plot.
+graphdesignR takes over the layers (including fixed colours and 'ggdist'
+layers), column mappings, labels, scales, zoom, coordinate system, facets and
+theme settings of the plot. Anything the application cannot represent is
+listed in a warning when the application starts, so that no part of the
+original plot is lost without notice. This concerns, for example, mappings
+with expressions such as `aes(x = log(price))`, layers with their own data or
+a non-default position, facets by several columns or by expressions, and
+scales or theme settings without a control in the application. The data must
+be part of the plot (`ggplot(data, ...)`); if they are an object in the
+workspace, the generated code refers to them by name.
 
-## The work steps
+### Starting without data
 
-### 1. Layer: what is drawn, and in which order
+Called without input, `graphdesignR()` lets us choose the data inside the
+application. The selection lists all data frames of the current workspace
+under *Your Workspace*, followed by the example data sets `mtcars`, `iris`,
+`mpg`, `diamonds` and `economics`. Data from the workspace are only read and
+never modified.
 
-A plot is a stack of layers, for example points with a trend line on top.
-
-- Add, rename, duplicate and delete layers. Drag a layer to change the
-  drawing order.
-- The eye hides a layer. A hidden layer is not drawn, but the axes keep its
-  range, so the picture does not jump.
-- The **layer button** above the plot chooses which layer the Geom and
-  Colours menus change.
-
-### 2. Geom: chart type and columns of the chosen layer
-
-- Choose the chart type from a list grouped by purpose. Type to search by
-  name or by 'ggplot2' name (`smooth`, `col`). Hover an entry to see an
-  example picture. All chart types are listed with a picture [below](#chart-types).
-- Choose the columns for x, y and whatever else the chart type needs. A badge
-  marks the required ones. Extra columns such as group, label or error-bar
-  ends are under *More options*.
-- Set the chart type's own options: size, transparency, shape, line width,
-  bins, smoothing method, box width and so on.
-
-### 3. Colours: colour, size and shape
-
-- Per layer: colour by a column, or give the layer one fixed colour. Size by
-  and shape by a column also work per layer.
-- For the whole plot: palette tiles (brewer and viridis, for categories or
-  numbers), the legend position and direction, the legend title and new names
-  for the legend entries.
-
-### 4. Axes: one card per axis
-
-- Title with its text style, range and log scale.
-- **Zoom only:** crop the view to the range and keep all data, so box plots
-  and trend lines do not change (`coord_cartesian()`). Without it, values
-  outside the range are dropped.
-- Tick marks: automatic or your own (`10 = Low`). On a category axis, the
-  list starts with every category, so you only type the new names
-  (`GER = Germany`).
-- Tick label angle (0°, 45°, 90° or your own) and text style.
-- For both axes: swap x and y, make the plot round (polar), split into panels
-  by one or two columns (facets) with fixed or free ranges.
-
-### 5. Text: title, subtitle, caption
-
-Each text has its style toolbar right above its field: size, bold, italic,
-colour and alignment. The base size scales all text of the plot.
-
-### 6. Style: the overall look
-
-- **Presets:** Grey (the 'ggplot2' default), Minimal, Classic, Black & white,
-  Light, Dark.
-- **Custom:** a table of plot elements (backgrounds, frame, main and fine
-  grid lines, axis lines, tick marks, text colours, legend box, margin). Each
-  row can be switched off and has a colour and a width or size. Changes sit
-  on top of the preset, and *Reset* goes back to it.
-- Grid lines in both directions, horizontal only or vertical only.
-- One font for all text of the plot.
-
-## Around the plot
-
-| Where                          | What it does                                                                                     |
-| ------------------------------ | ------------------------------------------------------------------------------------------------ |
-| **Undo / Redo**                | Step back and forth through your changes.                                                        |
-| **Size**                       | Width and height of the preview in pixels, so text sizes look as they will in the final picture. |
-| **Save variant / Compare**     | Keep up to four designs and see them side by side; pick one to continue with it.                 |
-| **Code and console-errors**    | The 'ggplot2' code of the current design. Warnings from 'ggplot2' (rows left out, a missing group, ...) appear here in plain words, and a count on the bar shows when there are any. |
-| **Save and Exit**              | Ends the app and returns the plot as a ggplot object, a PNG or an SVG file.                       |
-
-If the plot cannot be drawn, for example because a required column is
-missing, the plot area says what to change instead of showing an error.
-
-## Workflows
-
-**Quick plot from scratch.** Run `graphdesignR()`, pick a data frame, then go
-through the menus from top to bottom: chart type and columns in Geom, colour
-in Colours, titles in Text and Axes, look in Style. Copy the code from the
-code bar into your script.
-
-**Polish an existing plot.** Pass your ggplot to `graphdesignR(p)`. Layers,
-column mappings, labels, scales, zoom, facets and theme settings are taken
-over. Change what you like and copy the new code, or return the plot.
-
-**Layered plots.** Add layers in the Layer menu, for example a raincloud plot
-from a half-eye, a narrow box plot and dots. Choose each layer with the layer
-button and set its chart type and colour separately. Hide a layer to see the
-plot without it.
-
-**Compare designs.** Save a variant, change palette, theme or chart type,
-save again, then *Compare* to decide side by side.
-
-**Get the plot back into R.** Assign the result and save it:
-
-```r
-p <- graphdesignR(mtcars)            # Save and Exit as ggplot
-ggplot2::ggsave("plot.png", p)       # any format and size, still editable
-
-p <- graphdesignR(mtcars)            # Save and Exit as PNG or SVG
-writeBin(as.vector(p), "plot.png")   # the file at the preview size
+``` r
+graphdesignR()
 ```
 
-Forgot the `p <-`? Run `p <- .Last.value` right afterwards. A returned
-ggplot keeps only the columns it uses, so even a plot of a very large dataset
-stays small.
+#### Arguments of graphdesignR()
 
-## Data
+| Argument | Default | Description |
+|----|----|----|
+| `x` | `NULL` | A data frame, a ggplot object whose data are part of the plot, or `NULL` to choose the data inside the application. |
 
-- `graphdesignR(df)` works on that data frame; the code uses its name.
-- `graphdesignR()` without arguments offers the data frames in your
-  workspace (*Your Workspace*) and the examples `mtcars`, `iris`, `mpg`,
-  `diamonds` and `economics`. Your data is only read, never changed.
-- A date column goes on the x axis first, as data over time reads left to
-  right.
+#### Return value
+
+| Button | Returned object | Saving the result |
+|----|----|----|
+| `ggplot` (or closing the window) | ggplot object containing only the columns the plot uses | `ggplot2::ggsave("plot.png", p)` in any format and size; the object can be edited further |
+| `PNG` | PNG file at the preview size and double pixel density, as raw bytes | `writeBin(as.vector(p), "plot.png")` |
+| `SVG` | SVG file at the preview size, as raw bytes | `writeBin(as.vector(p), "plot.svg")` |
+
+Because the returned ggplot object only contains the columns it uses, it
+remains small even if the underlying data set is large.
+
+## The menus of the application
+
+### Layer
+
+A graphic consists of one or more layers that are drawn on top of each other,
+for example points with a trend line. In the Layer menu, layers can be added,
+renamed, duplicated and deleted, and their drawing order is changed by drag
+and drop. A layer can be hidden: it is then no longer drawn, but the axes
+retain its range, so that the remaining graphic does not change its scale.
+The layer button above the plot determines which layer the Geom and Colours
+menus refer to.
+
+### Geom
+
+The Geom menu defines the chart type of the selected layer and the columns it
+displays. The chart types are grouped by purpose (distribution, relationship,
+comparison, development over time, heatmaps, reference lines, shapes and
+text) and can be searched by name or by their 'ggplot2' name, for example
+`smooth` or `col`. All available chart types are listed
+[below](#chart-types). Required columns are marked; additional columns such
+as groups, labels or the ends of error bars are found under *More options*.
+Below the columns, the options of the chart type are set, for instance point
+size and shape, transparency, line width, number of bins, smoothing method or
+box width. Reference lines take their position either as a number or from a
+column.
+
+### Colours
+
+Per layer, the Colours menu maps colour, size and shape to a column, or
+assigns a fixed colour to the layer. For the whole plot, it defines the
+palette (ColorBrewer and viridis, for categorical and continuous data), the
+position and direction of the legend, legend titles and the labels of the
+legend entries.
+
+### Axes
+
+Each axis is edited in a separate card: title and its text style, range,
+logarithmic scale, tick marks and their labels, and the angle of the tick
+labels. Two options deserve particular attention:
+
+- **Zoom only.** By default, values outside the specified range are removed
+  before statistics are computed. With *Zoom only*, the range only crops the
+  view (`coord_cartesian()`), so that box plots, densities and trend lines are
+  still computed from all observations.
+- **Renaming categories.** On a categorical axis, the custom tick marks list
+  all categories, so that only the new labels have to be entered (for
+  example `f = Front-wheel drive`).
+
+For both axes, the menu also provides swapping x and y, polar coordinates and
+the division of the graphic into panels by one or two columns (facets) with
+fixed or free ranges.
+
+### Text
+
+Title, subtitle and caption are entered with their own style options (size,
+bold, italic, colour, alignment). The base size scales all text of the
+graphic.
+
+### Style
+
+The Style menu defines the overall appearance. Presets correspond to the
+complete themes of 'ggplot2' (Grey as the default, Minimal, Classic, Black
+and white, Light, Dark). Under *Custom*, individual elements such as
+backgrounds, frame, grid lines, axis lines, tick marks, text colours, legend
+box and margins can be switched off or changed in colour and width; these
+changes are applied on top of the selected preset. The menu also sets the
+direction of the grid lines and one font for all text.
+
+## Beyond the basics
+
+### Code and warnings
+
+The bar below the plot shows the generated code. Warnings that 'ggplot2'
+issues while drawing, for example about removed rows or a missing grouping,
+are listed there in plain language, and a counter on the bar indicates their
+presence. If a graphic cannot be drawn at all, for instance because a
+required column is missing, the plot area explains which setting has to be
+changed.
+
+### Undo and variants
+
+All changes can be undone and redone. Up to four designs can be saved as
+variants and compared side by side, which is useful when deciding between
+alternative palettes, themes or chart types.
+
+### Size of the preview
+
+The width and height of the preview are set in pixels above the plot. As
+font sizes are absolute, the preview should correspond to the size of the
+final figure, so that text sizes can be judged realistically.
+
+### Layered graphics
+
+Several chart types can be combined in one graphic. A raincloud plot, for
+example, consists of a half-eye, a narrow box plot and dots:
+
+1. Set the first layer to *Half-eye (ggdist)* with x = `drv` and y = `hwy`.
+2. Add a second layer with *Box plot* and reduce its width.
+3. Add a third layer with *Dots (ggdist)* on the opposite side.
+
+Each layer is selected with the layer button and coloured separately.
 
 ## Chart types
 
 Every chart type writes the 'ggplot2' function shown. The pictures are the
-examples the app shows when you hover an entry in the list.
+examples the application shows when hovering over an entry in the list.
 
 ### Distribution
 
-| Picture | In the app | Function |
-| :---: | --- | --- |
-| <img src="inst/www/geoms/histogram.png" width="120" alt="Histogram"> | Histogram | `geom_histogram()` |
-| <img src="inst/www/geoms/density.png" width="120" alt="Density curve"> | Density curve | `geom_density()` |
-| <img src="inst/www/geoms/boxplot.png" width="120" alt="Box plot"> | Box plot | `geom_boxplot()` |
-| <img src="inst/www/geoms/violin.png" width="120" alt="Violin"> | Violin | `geom_violin()` |
-| <img src="inst/www/geoms/freqpoly.png" width="120" alt="Freqpoly"> | Freqpoly | `geom_freqpoly()` |
-| <img src="inst/www/geoms/dotplot.png" width="120" alt="Dotplot"> | Dotplot | `geom_dotplot()` |
-| <img src="inst/www/geoms/qq.png" width="120" alt="Qq"> | Qq | `geom_qq()` |
-| <img src="inst/www/geoms/qq_line.png" width="120" alt="Qq line"> | Qq line | `geom_qq_line()` |
-| <img src="inst/www/geoms/rug.png" width="120" alt="Rug"> | Rug | `geom_rug()` |
-| <img src="inst/www/geoms/halfeye.png" width="120" alt="Half-eye (ggdist)"> | Half-eye (ggdist) | `ggdist::stat_halfeye()` |
-| <img src="inst/www/geoms/slab.png" width="120" alt="Density slab (ggdist)"> | Density slab (ggdist) | `ggdist::stat_slab()` |
-| <img src="inst/www/geoms/dots.png" width="120" alt="Dots (ggdist)"> | Dots (ggdist) | `ggdist::stat_dots()` |
+|                                          Picture                                           | In the app                  | Function                       |
+| :----------------------------------------------------------------------------------------: | --------------------------- | ------------------------------ |
+|            <img src="inst/www/geoms/histogram.png" width="120" alt="Histogram">            | Histogram                   | `geom_histogram()`             |
+|           <img src="inst/www/geoms/density.png" width="120" alt="Density curve">           | Density curve               | `geom_density()`               |
+|             <img src="inst/www/geoms/boxplot.png" width="120" alt="Box plot">              | Box plot                    | `geom_boxplot()`               |
+|               <img src="inst/www/geoms/violin.png" width="120" alt="Violin">               | Violin                      | `geom_violin()`                |
+|             <img src="inst/www/geoms/freqpoly.png" width="120" alt="Freqpoly">             | Freqpoly                    | `geom_freqpoly()`              |
+|              <img src="inst/www/geoms/dotplot.png" width="120" alt="Dotplot">              | Dotplot                     | `geom_dotplot()`               |
+|                   <img src="inst/www/geoms/qq.png" width="120" alt="Qq">                   | Qq                          | `geom_qq()`                    |
+|              <img src="inst/www/geoms/qq_line.png" width="120" alt="Qq line">              | Qq line                     | `geom_qq_line()`               |
+|                  <img src="inst/www/geoms/rug.png" width="120" alt="Rug">                  | Rug                         | `geom_rug()`                   |
+|         <img src="inst/www/geoms/halfeye.png" width="120" alt="Half-eye (ggdist)">         | Half-eye (ggdist)           | `ggdist::stat_halfeye()`       |
+|        <img src="inst/www/geoms/slab.png" width="120" alt="Density slab (ggdist)">         | Density slab (ggdist)       | `ggdist::stat_slab()`          |
+|            <img src="inst/www/geoms/dots.png" width="120" alt="Dots (ggdist)">             | Dots (ggdist)               | `ggdist::stat_dots()`          |
 | <img src="inst/www/geoms/pointinterval.png" width="120" alt="Point and interval (ggdist)"> | Point and interval (ggdist) | `ggdist::stat_pointinterval()` |
 
 ### Relationship
 
-| Picture | In the app | Function |
-| :---: | --- | --- |
-| <img src="inst/www/geoms/point.png" width="120" alt="Points"> | Points | `geom_point()` |
-| <img src="inst/www/geoms/jitter.png" width="120" alt="Jittered points"> | Jittered points | `geom_jitter()` |
-| <img src="inst/www/geoms/smooth.png" width="120" alt="Trend line"> | Trend line | `geom_smooth()` |
-| <img src="inst/www/geoms/count.png" width="120" alt="Count"> | Count | `geom_count()` |
-| <img src="inst/www/geoms/quantile.png" width="120" alt="Quantile"> | Quantile | `geom_quantile()` |
-| <img src="inst/www/geoms/bin_2d.png" width="120" alt="Bin 2d"> | Bin 2d | `geom_bin_2d()` |
-| <img src="inst/www/geoms/hex.png" width="120" alt="Hex"> | Hex | `geom_hex()` |
-| <img src="inst/www/geoms/density_2d.png" width="120" alt="Density 2d"> | Density 2d | `geom_density_2d()` |
+|                                       Picture                                        | In the app        | Function                   |
+| :----------------------------------------------------------------------------------: | ----------------- | -------------------------- |
+|            <img src="inst/www/geoms/point.png" width="120" alt="Points">             | Points            | `geom_point()`             |
+|       <img src="inst/www/geoms/jitter.png" width="120" alt="Jittered points">        | Jittered points   | `geom_jitter()`            |
+|          <img src="inst/www/geoms/smooth.png" width="120" alt="Trend line">          | Trend line        | `geom_smooth()`            |
+|             <img src="inst/www/geoms/count.png" width="120" alt="Count">             | Count             | `geom_count()`             |
+|          <img src="inst/www/geoms/quantile.png" width="120" alt="Quantile">          | Quantile          | `geom_quantile()`          |
+|            <img src="inst/www/geoms/bin_2d.png" width="120" alt="Bin 2d">            | Bin 2d            | `geom_bin_2d()`            |
+|               <img src="inst/www/geoms/hex.png" width="120" alt="Hex">               | Hex               | `geom_hex()`               |
+|        <img src="inst/www/geoms/density_2d.png" width="120" alt="Density 2d">        | Density 2d        | `geom_density_2d()`        |
 | <img src="inst/www/geoms/density_2d_filled.png" width="120" alt="Density 2d filled"> | Density 2d filled | `geom_density_2d_filled()` |
 
 ### Comparison
 
-| Picture | In the app | Function |
-| :---: | --- | --- |
-| <img src="inst/www/geoms/col.png" width="120" alt="Columns (values)"> | Columns (values) | `geom_col()` |
-| <img src="inst/www/geoms/bar.png" width="120" alt="Bars (counts)"> | Bars (counts) | `geom_bar()` |
-| <img src="inst/www/geoms/pointrange.png" width="120" alt="Pointrange"> | Pointrange | `geom_pointrange()` |
-| <img src="inst/www/geoms/errorbar.png" width="120" alt="Errorbar"> | Errorbar | `geom_errorbar()` |
-| <img src="inst/www/geoms/crossbar.png" width="120" alt="Crossbar"> | Crossbar | `geom_crossbar()` |
-| <img src="inst/www/geoms/linerange.png" width="120" alt="Linerange"> | Linerange | `geom_linerange()` |
+|                                Picture                                 | In the app       | Function            |
+| :--------------------------------------------------------------------: | ---------------- | ------------------- |
+| <img src="inst/www/geoms/col.png" width="120" alt="Columns (values)">  | Columns (values) | `geom_col()`        |
+|   <img src="inst/www/geoms/bar.png" width="120" alt="Bars (counts)">   | Bars (counts)    | `geom_bar()`        |
+| <img src="inst/www/geoms/pointrange.png" width="120" alt="Pointrange"> | Pointrange       | `geom_pointrange()` |
+|   <img src="inst/www/geoms/errorbar.png" width="120" alt="Errorbar">   | Errorbar         | `geom_errorbar()`   |
+|   <img src="inst/www/geoms/crossbar.png" width="120" alt="Crossbar">   | Crossbar         | `geom_crossbar()`   |
+|  <img src="inst/www/geoms/linerange.png" width="120" alt="Linerange">  | Linerange        | `geom_linerange()`  |
 
 ### Over time
 
-| Picture | In the app | Function |
-| :---: | --- | --- |
-| <img src="inst/www/geoms/line.png" width="120" alt="Line"> | Line | `geom_line()` |
-| <img src="inst/www/geoms/area.png" width="120" alt="Area"> | Area | `geom_area()` |
-| <img src="inst/www/geoms/step.png" width="120" alt="Step"> | Step | `geom_step()` |
-| <img src="inst/www/geoms/ribbon.png" width="120" alt="Ribbon"> | Ribbon | `geom_ribbon()` |
-| <img src="inst/www/geoms/path.png" width="120" alt="Path"> | Path | `geom_path()` |
+|                            Picture                             | In the app | Function        |
+| :------------------------------------------------------------: | ---------- | --------------- |
+|   <img src="inst/www/geoms/line.png" width="120" alt="Line">   | Line       | `geom_line()`   |
+|   <img src="inst/www/geoms/area.png" width="120" alt="Area">   | Area       | `geom_area()`   |
+|   <img src="inst/www/geoms/step.png" width="120" alt="Step">   | Step       | `geom_step()`   |
+| <img src="inst/www/geoms/ribbon.png" width="120" alt="Ribbon"> | Ribbon     | `geom_ribbon()` |
+|   <img src="inst/www/geoms/path.png" width="120" alt="Path">   | Path       | `geom_path()`   |
 
 ### Heatmaps and grids
 
-| Picture | In the app | Function |
-| :---: | --- | --- |
-| <img src="inst/www/geoms/tile.png" width="120" alt="Tiles"> | Tiles | `geom_tile()` |
-| <img src="inst/www/geoms/raster.png" width="120" alt="Raster"> | Raster | `geom_raster()` |
-| <img src="inst/www/geoms/contour.png" width="120" alt="Contour"> | Contour | `geom_contour()` |
+|                                    Picture                                     | In the app     | Function                |
+| :----------------------------------------------------------------------------: | -------------- | ----------------------- |
+|          <img src="inst/www/geoms/tile.png" width="120" alt="Tiles">           | Tiles          | `geom_tile()`           |
+|         <img src="inst/www/geoms/raster.png" width="120" alt="Raster">         | Raster         | `geom_raster()`         |
+|        <img src="inst/www/geoms/contour.png" width="120" alt="Contour">        | Contour        | `geom_contour()`        |
 | <img src="inst/www/geoms/contour_filled.png" width="120" alt="Contour filled"> | Contour filled | `geom_contour_filled()` |
 
 ### Reference lines
 
-| Picture | In the app | Function |
-| :---: | --- | --- |
-| <img src="inst/www/geoms/hline.png" width="120" alt="Hline"> | Hline | `geom_hline()` |
-| <img src="inst/www/geoms/vline.png" width="120" alt="Vline"> | Vline | `geom_vline()` |
-| <img src="inst/www/geoms/abline.png" width="120" alt="Abline"> | Abline | `geom_abline()` |
+|                            Picture                             | In the app | Function        |
+| :------------------------------------------------------------: | ---------- | --------------- |
+|  <img src="inst/www/geoms/hline.png" width="120" alt="Hline">  | Hline      | `geom_hline()`  |
+|  <img src="inst/www/geoms/vline.png" width="120" alt="Vline">  | Vline      | `geom_vline()`  |
+| <img src="inst/www/geoms/abline.png" width="120" alt="Abline"> | Abline     | `geom_abline()` |
 
 ### Shapes and text
 
-| Picture | In the app | Function |
-| :---: | --- | --- |
-| <img src="inst/www/geoms/text.png" width="120" alt="Text labels"> | Text labels | `geom_text()` |
-| <img src="inst/www/geoms/label.png" width="120" alt="Label"> | Label | `geom_label()` |
-| <img src="inst/www/geoms/segment.png" width="120" alt="Segment"> | Segment | `geom_segment()` |
-| <img src="inst/www/geoms/curve.png" width="120" alt="Curve"> | Curve | `geom_curve()` |
-| <img src="inst/www/geoms/rect.png" width="120" alt="Rect"> | Rect | `geom_rect()` |
-| <img src="inst/www/geoms/polygon.png" width="120" alt="Polygon"> | Polygon | `geom_polygon()` |
-| <img src="inst/www/geoms/spoke.png" width="120" alt="Spoke"> | Spoke | `geom_spoke()` |
+|                              Picture                              | In the app  | Function         |
+| :---------------------------------------------------------------: | ----------- | ---------------- |
+| <img src="inst/www/geoms/text.png" width="120" alt="Text labels"> | Text labels | `geom_text()`    |
+|   <img src="inst/www/geoms/label.png" width="120" alt="Label">    | Label       | `geom_label()`   |
+| <img src="inst/www/geoms/segment.png" width="120" alt="Segment">  | Segment     | `geom_segment()` |
+|   <img src="inst/www/geoms/curve.png" width="120" alt="Curve">    | Curve       | `geom_curve()`   |
+|    <img src="inst/www/geoms/rect.png" width="120" alt="Rect">     | Rect        | `geom_rect()`    |
+| <img src="inst/www/geoms/polygon.png" width="120" alt="Polygon">  | Polygon     | `geom_polygon()` |
+|   <img src="inst/www/geoms/spoke.png" width="120" alt="Spoke">    | Spoke       | `geom_spoke()`   |
 
-The 'ggdist' chart types need the 'ggdist' package
-(`install.packages("ggdist")`); the code calls them as `ggdist::...()`, so no
-`library(ggdist)` is needed. A newer 'ggplot2' may add chart types; the app
-lists them under *Other*.
-
-## Starting from an existing plot
-
-`graphdesignR(p)` takes over layers (including fixed colours and 'ggdist'
-layers), column mappings, labels, scales, zoom, coordinate system, facets and
-theme settings of `p`. Anything the app cannot represent is listed in a
-warning when the app starts, so nothing gets lost silently, for example:
-
-- mappings with expressions such as `aes(x = log(price))`,
-- layers with their own data or a non-default position,
-- facets by several columns or by expressions,
-- scales and theme settings that have no control in the app.
-
-The data must be part of the plot (`ggplot(data, ...)`). If the data is an
-object in your workspace, the generated code uses its name.
+The 'ggdist' chart types require the 'ggdist' package
+(`install.packages("ggdist")`). The code calls them as `ggdist::...()`, so
+that no `library(ggdist)` is needed. Chart types added in newer versions of
+'ggplot2' are listed under *Other*.
 
 ## License
 
