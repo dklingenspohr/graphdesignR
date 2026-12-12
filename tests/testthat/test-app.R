@@ -184,3 +184,22 @@ test_that("plot size is clamped to 100..3000 px, NA falls back", {
   expect_identical(.clamp_px(9999, 700), 3000)
   expect_identical(.clamp_px(640, 700), 640)
 })
+
+test_that("parts lost on import are listed in a notification at start", {
+  shown <- list()
+  local_mocked_bindings(showNotification = function(ui, ..., type = "default") {
+    shown[[length(shown) + 1]] <<- list(html = as.character(ui), type = type)
+  }, .package = "shiny")
+  spec <- suppressWarnings(.spec_from_ggplot(
+    ggplot2::ggplot(mtcars, ggplot2::aes(wt, mpg)) + ggplot2::geom_point() + ggplot2::labs(tag = "A"),
+    "mtcars"))
+  shiny::testServer(.app_server(list(mtcars = mtcars), picker = FALSE, spec = spec), session$flushReact())
+  expect_length(shown, 1)
+  expect_identical(shown[[1]]$type, "warning")
+  expect_match(shown[[1]]$html, "Not imported from your plot:", fixed = TRUE)
+  expect_match(shown[[1]]$html, "<li>labels for tag</li>", fixed = TRUE)
+  # A plot without losses opens without a notification.
+  shown <- list()
+  shiny::testServer(.app_server(list(mtcars = mtcars), picker = FALSE), session$flushReact())
+  expect_length(shown, 0)
+})
