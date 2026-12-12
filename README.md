@@ -143,117 +143,77 @@ remains small even if the underlying data set is large.
 
 ### Layer
 
-<table><tr><td valign="top">
+<img src="man/figures/menu_layer.png" width="280" align="right" alt="The Layer menu">
 
-A graphic consists of one or more layers that are drawn on top of each other,
-for example points with a trend line. In the Layer menu, layers can be added,
-renamed, duplicated and deleted, and their drawing order is changed by drag
-and drop. A layer can be hidden: it is then no longer drawn, but the axes
-retain its range, so that the remaining graphic does not change its scale.
-The layer button above the plot determines which layer the Geom and Colours
-menus refer to.
+- Add, rename, duplicate and delete layers
+- Change the drawing order by drag and drop
+- Hide a layer: not drawn, but the axes keep its range
+- The layer button above the plot selects the layer for Geom and Colours
 
-</td><td width="300" valign="top">
-
-<img src="man/figures/menu_layer.png" width="280" alt="The Layer menu">
-
-</td></tr></table>
+<br clear="right">
 
 ### Geom
 
-<table><tr><td valign="top">
+<img src="man/figures/menu_geom.png" width="280" align="right" alt="The Geom menu">
 
-The Geom menu defines the chart type of the selected layer and the columns it
-displays. The chart types are grouped by purpose (distribution, relationship,
-comparison, development over time, heatmaps, reference lines, shapes and
-text) and can be searched by name or by their 'ggplot2' name, for example
-`smooth` or `col`. All available chart types are listed
-[below](#chart-types). Required columns are marked; additional columns such
-as groups, labels or the ends of error bars are found under _More options_.
-Below the columns, the options of the chart type are set, for instance point
-size and shape, transparency, line width, number of bins, smoothing method or
-box width. Reference lines take their position either as a number or from a
-column.
+- Chart type of the selected layer, grouped by purpose
+- Search by name or 'ggplot2' name (`smooth`, `col`); full list
+  [below](#chart-types)
+- Columns: required ones marked, groups, labels and error bar ends under
+  _More options_
+- Options of the chart type: point size and shape, transparency, line width,
+  bins, smoothing method, box width
+- Reference lines at a fixed value or from a column
 
-</td><td width="300" valign="top">
-
-<img src="man/figures/menu_geom.png" width="280" alt="The Geom menu">
-
-</td></tr></table>
+<br clear="right">
 
 ### Colours
 
-<table><tr><td valign="top">
+<img src="man/figures/menu_colours.png" width="280" align="right" alt="The Colours menu">
 
-Per layer, the Colours menu maps colour, size and shape to a column, or
-assigns a fixed colour to the layer. For the whole plot, it defines the
-palette (ColorBrewer and viridis, for categorical and continuous data), the
-position and direction of the legend, legend titles and the labels of the
-legend entries.
+- Per layer: colour, size and shape by a column, or a fixed colour
+- Palettes: ColorBrewer and viridis, categorical and continuous
+- Legend: position, direction, titles, entry labels
 
-</td><td width="300" valign="top">
-
-<img src="man/figures/menu_colours.png" width="280" alt="The Colours menu">
-
-</td></tr></table>
+<br clear="right">
 
 ### Axes
 
-<table><tr><td valign="top">
+<img src="man/figures/menu_axes.png" width="280" align="right" alt="The Axes menu">
 
-Each axis is edited in a separate card: title and its text style, range,
-logarithmic scale, tick marks and their labels, and the angle of the tick
-labels. Two options deserve particular attention:
+- One card per axis: title and text style, range, log scale, tick marks,
+  tick labels and their angle
+- _Zoom only_: the range crops the view (`coord_cartesian()`); box plots,
+  densities and trend lines still use all observations
+- Categorical axes: rename categories (e.g. `f = Front-wheel drive`)
+- Swap x and y, polar coordinates
+- Facets by one or two columns, fixed or free ranges
 
-- **Zoom only.** By default, values outside the specified range are removed
-  before statistics are computed. With _Zoom only_, the range only crops the
-  view (`coord_cartesian()`), so that box plots, densities and trend lines are
-  still computed from all observations.
-- **Renaming categories.** On a categorical axis, the custom tick marks list
-  all categories, so that only the new labels have to be entered (for
-  example `f = Front-wheel drive`).
-
-For both axes, the menu also provides swapping x and y, polar coordinates and
-the division of the graphic into panels by one or two columns (facets) with
-fixed or free ranges.
-
-</td><td width="300" valign="top">
-
-<img src="man/figures/menu_axes.png" width="280" alt="The Axes menu">
-
-</td></tr></table>
+<br clear="right">
 
 ### Text
 
-<table><tr><td valign="top">
+<img src="man/figures/menu_text.png" width="280" align="right" alt="The Text menu">
 
-Title, subtitle and caption are entered with their own style options (size,
-bold, italic, colour, alignment). The base size scales all text of the
-graphic.
+- Title, subtitle and caption
+- Per text: size, bold, italic, colour, alignment
+- Base size scales all text
 
-</td><td width="300" valign="top">
-
-<img src="man/figures/menu_text.png" width="280" alt="The Text menu">
-
-</td></tr></table>
+<br clear="right">
 
 ### Style
 
-<table><tr><td valign="top">
+<img src="man/figures/menu_style.png" width="280" align="right" alt="The Style menu">
 
-The Style menu defines the overall appearance. Presets correspond to the
-complete themes of 'ggplot2' (Grey as the default, Minimal, Classic, Black
-and white, Light, Dark). Under _Custom_, individual elements such as
-backgrounds, frame, grid lines, axis lines, tick marks, text colours, legend
-box and margins can be switched off or changed in colour and width; these
-changes are applied on top of the selected preset. The menu also sets the
-direction of the grid lines and one font for all text.
+- Presets: the complete 'ggplot2' themes (Grey, Minimal, Classic, Black and
+  white, Light, Dark)
+- _Custom_: switch off or recolour backgrounds, frame, grid lines, axis
+  lines, tick marks, text colours, legend box, margins; applied on top of
+  the preset
+- Direction of the grid lines
+- One font for all text
 
-</td><td width="300" valign="top">
-
-<img src="man/figures/menu_style.png" width="280" alt="The Style menu">
-
-</td></tr></table>
+<br clear="right">
 
 ## Beyond the basics
 
