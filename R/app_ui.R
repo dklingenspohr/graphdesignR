@@ -239,6 +239,10 @@
   .gd-card-title { font-weight: 600; font-size: 15px; }
   .gd-card-sum { font-size: 13px; color: var(--bs-secondary-color);
                  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* geom list 30% taller than selectize's 200px, many types to scan */
+  .gd-geom .selectize-dropdown-content { max-height: 260px; }
+  .gd-thumb-xs { width: 36px; height: 25px; object-fit: cover; margin-right: 0.5rem;
+                 border: 1px solid #dee2e6; border-radius: 3px; vertical-align: middle; }
   .gd-thumb-sm { width: 48px; height: 33px; object-fit: cover; border: 1px solid #dee2e6;
                  border-radius: 4px; flex: none; }
   .gd-card:has(> .collapse.show) .gd-card-closed,

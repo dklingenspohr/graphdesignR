@@ -723,3 +723,19 @@ test_that("a card select's first report is not taken as a choice", {
     expect_identical(spec()$mapping$x, "mpg")
   })
 })
+
+test_that("chart types are grouped by purpose and each has a group", {
+  ch <- .geom_choices()
+  expect_null(ch$Other)  # every installed geom has a purpose
+  all_geoms <- unlist(ch, use.names = FALSE)
+  expect_setequal(all_geoms, c(names(.geom_catalog()), names(.generic_geoms())))
+  expect_false(anyDuplicated(all_geoms) > 0)
+  expect_identical(unname(ch$Relationship[1:3]), c("point", "jitter", "smooth"))
+  opts <- .geom_select_options()
+  expect_identical(opts$searchField, c("label", "value"))
+  expect_s3_class(opts$render, "AsIs")
+  # The card itself must build with these options (selectInput has none).
+  s <- .init_spec("mtcars", mtcars)
+  card <- as.character(.layer_card(shiny::NS("layer"), 1L, s, mtcars))
+  expect_match(card, "Search chart types", fixed = TRUE)
+})

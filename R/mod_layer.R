@@ -194,8 +194,9 @@
     if (isTRUE(layer$hidden)) shiny::div(class = "gd-info mt-0", "This layer is hidden: it is not drawn, but the axes keep its range."),
     # Hovering an entry of the list shows an example plot beside it.
     shiny::div(class = "gd-geom",
-               shiny::selectInput(id("g"), .with_tip("Chart type", "geom", gg = paste0("geom_", layer$geom)),
-                                  choices = .geom_choices(), selected = layer$geom, width = "100%")),
+               shiny::selectizeInput(id("g"), .with_tip("Chart type", "geom", gg = paste0("geom_", layer$geom)),
+                                  choices = .geom_choices(), selected = layer$geom, width = "100%",
+                                  options = .geom_select_options())),
     shiny::div(class = "gd-cols", lapply(aes$main, column)),
     lapply(names(info$params), function(p) {
       .layer_param_input(ns(.param_id(i, layer$geom, p)), p, info$params[[p]], layer$params[[p]])
@@ -361,6 +362,16 @@
 #' @noRd
 .param_id <- function(i, geom, param) {
   paste0("p", i, "_", geom, "_", gsub("[^A-Za-z0-9_]", "_", param))
+}
+
+#' @noRd
+.geom_select_options <- function() {
+  # Typing finds a chart type by its name or its ggplot2 name (smooth, col);
+  # each entry carries a small example plot, the large one shows on hover.
+  thumb <- "'<img class=\"gd-thumb-xs\" alt=\"\" src=\"gd-www/geoms/' + escape(d.value) + '.png\" onerror=\"this.style.visibility=\\'hidden\\'\">'"
+  list(searchField = c("label", "value"), placeholder = "Search chart types",
+       render = I(paste0("{option: function(d, escape) { return '<div class=\"option\">' + ", thumb,
+                         " + escape(d.label) + '</div>'; }}")))
 }
 
 # nolint end

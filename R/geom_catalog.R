@@ -62,9 +62,32 @@
 }
 
 #' @noRd
+.geom_purpose <- function() {
+  # What a chart type is for, as people look for it. Order within a group:
+  # common ones first. A geom of a newer ggplot2 not listed here lands in Other.
+  list(
+    "Distribution"      = c("histogram", "density", "boxplot", "violin", "freqpoly", "dotplot",
+                            "qq", "qq_line", "rug"),
+    "Relationship"      = c("point", "jitter", "smooth", "count", "quantile", "bin_2d", "hex",
+                            "density_2d", "density_2d_filled"),
+    "Comparison"        = c("col", "bar", "pointrange", "errorbar", "crossbar", "linerange"),
+    "Over time"         = c("line", "area", "step", "ribbon", "path"),
+    "Heatmaps and grids" = c("tile", "raster", "contour", "contour_filled"),
+    "Reference lines"   = c("hline", "vline", "abline"),
+    "Shapes and text"   = c("text", "label", "segment", "curve", "rect", "polygon", "spoke")
+  )
+}
+
+#' @noRd
 .geom_choices <- function() {
-  labels <- function(x) structure(names(x), names = vapply(x, `[[`, character(1), "label"))
-  list("Common" = labels(.geom_catalog()), "All ggplot2 geoms" = labels(.generic_geoms()))
+  info   <- c(.geom_catalog(), .generic_geoms())
+  groups <- .geom_purpose()
+  groups$Other <- setdiff(names(info), unlist(groups))
+  groups <- lapply(groups, function(g) {
+    g <- intersect(g, names(info))
+    structure(g, names = vapply(info[g], `[[`, character(1), "label"))
+  })
+  Filter(length, groups)
 }
 
 #' @noRd

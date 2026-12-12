@@ -13,7 +13,7 @@
   c(
     "plot.size"          = "Size of the preview in pixels. Text sizes only look realistic at the size you will export.",
     "dataset"            = "Example data to try the app with.",
-    "geom"               = "How each observation is drawn: points, bars, lines and so on. Hover a type in the list for an example.",
+    "geom"               = "How each observation is drawn: points, bars, lines and so on. Types are grouped by what they show; type to search by name or ggplot2 name, hover for an example.",
     "layer.hide"         = "Show or hide this layer; a hidden layer is not drawn, but the axes keep its range (geom_blank() in the code).",
     "layer.copy"         = "Copy this layer with all its settings.",
     "layer.delete"       = "Remove this layer.",
