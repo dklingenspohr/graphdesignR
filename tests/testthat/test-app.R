@@ -106,3 +106,81 @@ test_that("the returned plot is visible and the message tells how to keep it", {
   f <- structure(as.raw(1:3), class = c("graphdesignR_png", "graphdesignR_file"), type = "png")
   expect_message(.returned(f), 'writeBin(as.vector(p), "plot.png")', fixed = TRUE)
 })
+
+# ============================================================================ #
+# Entry Routing                                                                #
+# ---------------------------------------------------------------------------- #
+# graphdesignR() hands the right datasets, picker and spec to the app          #
+# ============================================================================ #
+
+test_that("graphdesignR() routes data, NULL and ggplot input to the app", {
+  got <- NULL
+  local_mocked_bindings(.run_app = function(datasets, picker, spec = NULL) {
+    got <<- list(datasets = datasets, picker = picker, spec = spec)
+    NULL
+  })
+  # A plain object name becomes the data name in the code, no picker.
+  my_cars <- head(mtcars)
+  graphdesignR(my_cars)
+  expect_identical(names(got$datasets), "my_cars")
+  expect_false(got$picker)
+  # An expression has no name to reuse.
+  graphdesignR(head(mtcars))
+  expect_identical(names(got$datasets), "data")
+  # Without data: the caller's data frames first, then the examples.
+  graphdesignR()
+  expect_true(got$picker)
+  expect_identical(names(got$datasets)[1], "my_cars")
+  expect_true(all(names(.example_datasets()) %in% names(got$datasets)))
+  # A ggplot: its data under the caller's name and the imported spec.
+  graphdesignR(ggplot2::ggplot(my_cars, ggplot2::aes(wt, mpg)) + ggplot2::geom_line())
+  expect_identical(names(got$datasets), "my_cars")
+  expect_false(got$picker)
+  expect_identical(got$spec$data_name, "my_cars")
+  expect_identical(got$spec$layers[[1]]$geom, "line")
+})
+
+# ============================================================================ #
+# Save and Exit                                                                #
+# ---------------------------------------------------------------------------- #
+# the done buttons end the app with the plot, a file, or not at all           #
+# ============================================================================ #
+
+test_that("Save and Exit returns the plot as ggplot or file", {
+  got <- list()
+  local_mocked_bindings(stopApp = function(returnValue = invisible()) got[[length(got) + 1]] <<- returnValue,
+                        .package = "shiny")
+  shiny::testServer(.app_server(list(mtcars = mtcars), picker = FALSE), {
+    session$flushReact()
+    session$setInputs(done = 1)
+    # 50 px is below the minimum: the file is drawn at 100 px, PNG doubled.
+    session$setInputs(plot_w = 50, plot_h = 200, done_png = 1)
+    session$setInputs(done_svg = 1)
+  })
+  expect_true(ggplot2::is_ggplot(got[[1]]))
+  expect_s3_class(got[[2]], "graphdesignR_png")
+  expect_identical(attr(got[[2]], "width"), 200)
+  expect_identical(attr(got[[2]], "height"), 400)
+  expect_identical(as.vector(got[[2]][2:4]), charToRaw("PNG"))
+  expect_s3_class(got[[3]], "graphdesignR_svg")
+  expect_match(rawToChar(as.vector(got[[3]])), "<svg", fixed = TRUE)
+})
+
+test_that("Save and Exit with a broken plot keeps the app open", {
+  stopped <- FALSE
+  local_mocked_bindings(stopApp = function(...) stopped <<- TRUE, .package = "shiny")
+  local_mocked_bindings(.plot_from_spec = function(spec, datasets) NULL)
+  shiny::testServer(.app_server(list(mtcars = mtcars), picker = FALSE), {
+    session$flushReact()
+    session$setInputs(done = 1)
+  })
+  expect_false(stopped)
+})
+
+test_that("plot size is clamped to 100..3000 px, NA falls back", {
+  expect_identical(.clamp_px(NA, 700), 700)
+  expect_identical(.clamp_px(NULL, 450), 450)
+  expect_identical(.clamp_px(5, 700), 100)
+  expect_identical(.clamp_px(9999, 700), 3000)
+  expect_identical(.clamp_px(640, 700), 640)
+})

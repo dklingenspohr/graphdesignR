@@ -219,3 +219,20 @@ test_that("a raincloud-style plot imports without losses", {
   }
   expect_true(.is_blank(ggplot2::calc_element("axis.title.y.left", ggplot2::theme_minimal() + q$theme)))
 })
+
+test_that("each kind of lost part gets its own line in the warning", {
+  w <- function(p) tryCatch({ .spec_from_ggplot(p); NULL }, warning = conditionMessage)
+  base <- ggplot2::ggplot(mtcars, ggplot2::aes(wt, mpg))
+  expect_match(w(base), "the plot has no layer; a point layer was added", fixed = TRUE)
+  pt <- base + ggplot2::geom_point()
+  expect_match(w(pt + ggplot2::labs(tag = "A")), "labels for tag", fixed = TRUE)
+  expect_match(w(pt + ggplot2::theme(legend.key.size = ggplot2::unit(2, "cm"))),
+               "theme(legend.key.size)", fixed = TRUE)
+  expect_match(w(pt + ggplot2::scale_x_sqrt()), "x transformation sqrt", fixed = TRUE)
+  # rel() sizes are not points the app can edit.
+  expect_match(w(pt + ggplot2::theme(plot.title = ggplot2::element_text(size = ggplot2::rel(2)))),
+               "theme(plot.title: size)", fixed = TRUE)
+  # A layerless plot still opens with something to draw.
+  spec <- suppressWarnings(.spec_from_ggplot(base))
+  expect_length(spec$layers, 1)
+})
