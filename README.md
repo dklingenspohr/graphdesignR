@@ -77,8 +77,8 @@ The workflow of the package follows a simple rule:
 
 ### Starting from data
 
-We start with a data frame and assign the result of the function call to an
-object, so that the finished graphic is available in R afterwards.
+To design a new graphic, we provide a data frame and assign the result to an
+object:
 
 ``` r
 library(ggplot2) # provides the example data set mpg
@@ -86,41 +86,11 @@ library(ggplot2) # provides the example data set mpg
 p <- graphdesignR(mpg)
 ```
 
-The application opens in the RStudio viewer or in the browser. Initially, it
-draws a scatter plot of the first two numeric columns. If the data contain a
-date column, it is placed on the x axis, as data over time are commonly read
-from left to right. In the following, we design a scatter plot of engine
-displacement (`displ`) against highway fuel economy (`hwy`), coloured by the
-type of drive (`drv`), and add a linear trend line per group:
-
-1. **Geom:** keep *Points* and set the y axis to `hwy`.
-2. **Colours:** set *Colour by* to `drv` and choose a palette.
-3. **Layer:** add a second layer; in **Geom**, set it to *Trend line* with the
-   method `lm`, and in **Colours**, colour it by `drv` as well, so that one
-   line is fitted per group.
-4. **Text** and **Axes:** add a title and descriptive axis titles.
-5. **Style:** choose a preset such as *Classic* for a print figure.
-
-The sidebar of the application consists of six menus, which are arranged in
-the order in which a graphic is usually built. Each menu is described in
-detail [below](#the-menus-of-the-application). All settings are reflected in
-the preview and in the code panel below the plot.
-
-We can end the design process at any point by clicking one of the
-`Save and Exit` buttons. The application closes and the function returns the
-graphic.
-
-``` r
-p
-ggsave("hwy_displ.png", p, width = 16, height = 10, units = "cm")
-```
-
-If the result was not assigned to an object, it is printed and remains
-available as `.Last.value` until the next command is executed:
-
-``` r
-p <- .Last.value
-```
+The application opens with a first plot of the data, which is then designed
+with the [six menus](#the-menus-of-the-application). Clicking one of the
+`Save and Exit` buttons closes the application and returns the graphic to
+`p`. If the assignment was forgotten, `p <- .Last.value` recovers the result
+directly afterwards.
 
 ### Starting from an existing plot
 
