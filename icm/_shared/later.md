@@ -24,3 +24,4 @@ Rangliste User 2026-12-12: "Jetzt"-Punkte sind Stages 10h–10o (`icm/CONTEXT.md
 - [ ] Pipe-Stil / styler-Formatierung als Code-Option – warten: kaum Nutzen, ändert erzeugten Code
 
 Erledigt durch Planung: "Colour by" pro Layer ist Teil von Stage 10g (decisions.md 2026-12-12).
+- [ ] Import meldet `geom_params` ohne Regler nicht (z.B. `outlier.shape = NA` fällt still weg) – aus 10i

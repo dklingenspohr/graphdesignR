@@ -187,3 +187,35 @@ test_that("custom style elements come back as Custom rows", {
   expect_match(code, 'panel.border = element_rect(colour = "#ff0000", fill = NA, linewidth = 1)', fixed = TRUE)
   expect_match(code, "plot.margin = margin(9, 9, 9, 9)", fixed = TRUE)
 })
+
+test_that("a raincloud-style plot imports without losses", {
+  p <- ggplot2::ggplot(ggplot2::mpg, ggplot2::aes(class, hwy)) +
+    ggplot2::geom_boxplot(width = 0.2, fill = "#21908C", colour = "grey20") +
+    ggplot2::geom_point(colour = "#440154", alpha = 0.5) +
+    ggplot2::scale_y_continuous(name = NULL) +
+    ggplot2::theme_minimal() +
+    ggplot2::theme(panel.grid.major.y = ggplot2::element_blank(),
+                   panel.grid.minor.y = ggplot2::element_blank())
+  expect_no_warning(spec <- .spec_from_ggplot(p, "mpg"))
+  expect_identical(spec$layers[[1]]$params[c("width", "colour", "fill")],
+                   list(width = 0.2, colour = "#333333", fill = "#21908c"))
+  expect_identical(spec$layers[[2]]$params$colour, "#440154")
+  expect_true(spec$label_style$y$hidden)
+  expect_identical(.grid_dir(.built_theme(spec$theme)), "vertical")
+
+  # Same picture: layer data and the axis title's absence match the original.
+  q  <- .eval_code(.spec_to_code(spec), ggplot2::mpg, "mpg")
+  bp <- ggplot2::ggplot_build(p)
+  bq <- ggplot2::ggplot_build(q)
+  for (i in 1:2) {
+    cols <- c("x", "y", "colour", "fill", "alpha", "xmin", "xmax")
+    cols <- intersect(cols, names(bp$data[[i]]))
+    # Colours compare as RGB: "grey20" and "#333333" are the same colour.
+    norm <- function(d) {
+      for (k in intersect(c("colour", "fill"), names(d))) d[[k]] <- vapply(d[[k]], .hex_colour, "")
+      d
+    }
+    expect_equal(norm(bq$data[[i]][cols]), norm(bp$data[[i]][cols]), ignore_attr = TRUE)
+  }
+  expect_true(.is_blank(ggplot2::calc_element("axis.title.y.left", ggplot2::theme_minimal() + q$theme)))
+})

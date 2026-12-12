@@ -51,6 +51,11 @@
     spec[names(part$spec)] <- part$spec
     skipped <- c(skipped, part$skipped)
   }
+  # scale_y_continuous(name = NULL) removes the axis title, as labs(y = "").
+  for (s in p$scales$scales) {
+    a <- s$aesthetics[1]
+    if (a %in% c("x", "y") && is.null(s$name)) spec$label_style[[a]]$hidden <- TRUE
+  }
   # Constant positions such as aes(y = 1) are dropped, so a continuous scale
   # can end up on a text column, which would stop the plot from drawing.
   for (a in intersect(c("x", "y"), names(spec$scales))) {
@@ -122,9 +127,16 @@
     value <- .ctl_value(ctls[[p]], value)
     if (!is.null(value)) out$params[[p]] <- value
   }
+  # A fixed colour or fill (fill = "#21908C") is the layer's single colour;
+  # stored as hex so the Colours picker can show it.
+  for (a in intersect(c("colour", "fill"), names(layer$aes_params))) {
+    v   <- layer$aes_params[[a]]
+    hex <- if (is.character(v) && length(v) == 1 && !is.na(v)) tryCatch(tolower(.hex_colour(v)), error = function(e) NULL)
+    if (!is.null(hex)) out$params[[a]] <- hex
+  }
   m <- .import_mapping(layer$mapping)
   out$mapping <- m$mapping
-  unknown <- setdiff(names(layer$aes_params), names(ctls))
+  unknown <- setdiff(names(layer$aes_params), c(names(ctls), names(out$params)))
   # A position the geom does not use by default (dodge on a bar, ...) has no
   # control yet; it must at least not vanish silently.
   pos <- class(layer$position)[1]
@@ -197,8 +209,9 @@
       out$args$legend.position <- if (el == "right") NULL else el
     } else if (n == "legend.direction" && is.character(el)) {
       out$args$legend.direction <- el
-    } else if (n %in% c("panel.grid", "panel.grid.minor", "panel.background", "plot.background") &&
-               .is_blank(el)) {
+    } else if ((n %in% c("panel.grid", "panel.grid.minor", "panel.background", "plot.background") ||
+                grepl("^panel\\.grid\\.(major|minor)\\.[xy]$", n)) && .is_blank(el)) {
+      # panel.grid.*.x/y blank is what Style's grid switch writes.
       out$args[[n]] <- quote(element_blank())
     } else if (!is.null(row <- row_of(n)) && !n %in% names(by_el)) {
       v <- tryCatch(.row_value(row, full), error = function(e) NULL)
@@ -290,7 +303,7 @@
                    labels = if (is.character(s$labels)) s$labels)
       sc   <- Filter(Negate(is.null), sc)
       if (length(sc) || tr == "log-10") out[[a]] <- sc
-      used <- c("breaks", "labels", "limits", if (tr %in% c("identity", "log-10")) c("transform", "trans"))
+      used <- c("breaks", "labels", "limits", if (is.null(s$name)) "name", if (tr %in% c("identity", "log-10")) c("transform", "trans"))
       if (!tr %in% c("identity", "log-10")) skipped <- c(skipped, sprintf("%s transformation %s", a, tr))
     }
     if (!length(used)) {
