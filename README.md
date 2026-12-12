@@ -59,7 +59,9 @@ Above the plot:
 - **Save variant** keeps the current design (up to four). **Compare** shows
   all variants side by side; pick one to continue with it.
 
-Below the plot, **Show Code** shows the 'ggplot2' code for the current design.
+Below the plot, **Code and console-errors** shows the 'ggplot2' code for the current design.
+Warnings 'ggplot2' gives while drawing (rows left out, a missing group, ...) appear
+there too, in plain words; a count on the bar tells when there are any.
 The code only needs `library(ggplot2)` and your data to run.
 
 Press **Save and Exit as ggplot** (or close the window) and `graphdesignR()`

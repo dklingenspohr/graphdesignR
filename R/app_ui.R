@@ -138,7 +138,9 @@
       shiny::tags$button(type = "button", class = "btn btn-sm btn-link text-decoration-none",
                          `data-bs-toggle` = "collapse", `data-bs-target` = "#code_drawer",
                          `aria-expanded` = "false", `aria-controls` = "code_drawer",
-                         "\u25B4 Show Code"),
+                         "\u25B4 Code and console-errors",
+                         # Count of ggplot2 warnings, so they are noticed while the drawer is shut.
+                         shiny::uiOutput("warn_count", inline = TRUE)),
       # Closes the app; graphdesignR() returns the plot (p <- graphdesignR()),
       # as a ggplot or as a PNG image.
       shiny::div(
@@ -155,7 +157,8 @@
       class = "collapse position-absolute start-0 end-0 bg-body border-top shadow",
       style = "bottom: 100%;",
       shiny::div(class = "p-2", style = "max-height: 40vh; overflow: auto;",
-                 shiny::verbatimTextOutput("code"))
+                 shiny::verbatimTextOutput("code"),
+                 shiny::uiOutput("plot_warnings"))
     )
   )
 }
@@ -330,6 +333,7 @@
   .gd-range .form-group { margin-bottom: 0; flex: 1 1 0; }
   .gd-more { margin-bottom: 0.75rem; }
   /* info box: light blue note at the end of a menu */
+  .gd-warn { background: #fff8e1; }
   .gd-info { background: #eef6fb; border-radius: 8px; padding: 0.6rem 0.75rem; font-size: 13px;
              color: var(--bs-secondary-color); margin: 1rem 0; }
   .gd-num { width: 5rem; }

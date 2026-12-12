@@ -71,6 +71,29 @@
 # ============================================================================ #
 
 #' @noRd
+.explain_warning <- function(msg) {
+  # ggplot2 still draws, but something is likely not what was meant. Same
+  # idea as .explain_error: known texts in plain words, the rest as is.
+  msg <- trimws(gsub("\\s*\n\\s*", " ", .strip_ansi(msg)))
+  rules <- list(
+    c("^Removed ([0-9]+) rows? containing.*",
+      "\\1 rows are not drawn: they have missing values or lie outside the axis range (Axes)."),
+    c("^Continuous (x|y) aesthetic.*did you forget.*group.*",
+      "\\1 is a number column, so all values form one group. For one box or violin per value, choose a categorical column for \\1."),
+    c(".*aesthetics were dropped during statistical transformation: ([a-z_, ]+)\\..*",
+      "\\1 was ignored: this chart type summarises the data, and a number column cannot split it into groups. Colour by a categorical column instead."),
+    c("^Orientation is not uniquely specified.*",
+      "Both x and y are numbers, so the chart is drawn vertically. Make x a category for one shape per group."),
+    c("^Raster pixels are placed at uneven.*",
+      "Raster needs evenly spaced x and y values; the cells were shifted. Tiles handle uneven spacing."),
+    c(".*requires non-overlapping x intervals.*",
+      "Bars overlap: x values lie closer together than the bar width. Make the bars narrower or use points.")
+  )
+  for (r in rules) if (grepl(r[1], msg, perl = TRUE)) return(sub(r[1], r[2], msg, perl = TRUE))
+  msg
+}
+
+#' @noRd
 .explain_error <- function(msg, mapped = character(0)) {
   # ggplot2 wraps long messages; one line keeps a list of aesthetics whole
   # for the patterns below ("ymin and\n  ymax" was cut to "ymin and").

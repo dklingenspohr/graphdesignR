@@ -88,8 +88,20 @@
     # The drawer starts collapsed; without this shiny would skip rendering the
     # hidden output and the drawer would open on an empty panel.
     shiny::outputOptions(output, "code", suspendWhenHidden = FALSE)
+    # ggplot2's warnings (forgot group?, removed rows) show under the plot
+    # instead of only in the console, where nobody looks while designing.
+    warns <- shiny::reactiveVal(character(0))
+    set_warns <- function(w) if (!identical(w, shiny::isolate(warns()))) warns(w)
+    # Shown in the code drawer, below the code that raised them.
+    output$plot_warnings <- shiny::renderUI({
+      if (length(warns())) shiny::div(class = "gd-info gd-warn mt-2", lapply(warns(), shiny::div))
+    })
+    output$warn_count <- shiny::renderUI({
+      if (length(warns())) shiny::span(class = "badge rounded-pill text-bg-warning ms-1", length(warns()))
+    })
+    shiny::outputOptions(output, "plot_warnings", suspendWhenHidden = FALSE)
     output$plot <- shiny::renderPlot(
-      .render_or_explain(spec_d(), code(), datasets[[spec_d()$data_name]]),
+      .render_or_explain(spec_d(), code(), datasets[[spec_d()$data_name]], on_warn = set_warns),
       width  = function() .clamp_px(input$plot_w, 700),
       height = function() .clamp_px(input$plot_h, 450)
     )
@@ -413,16 +425,27 @@ print.graphdesignR_png <- function(x, ...) {
 # ============================================================================ #
 
 #' @noRd
-.render_or_explain <- function(spec, code, data) {
+.render_or_explain <- function(spec, code, data, on_warn = function(w) NULL) {
   # Known problems are explained before ggplot2 runs; anything else ggplot2
   # raises is translated. Either way the hint replaces the plot.
+  # Warnings are collected, translated and handed to on_warn once per render
+  # (none when the plot cannot be drawn: the error hint says it all).
   problem <- .render_problem(spec, data)
+  if (!is.null(problem)) on_warn(character(0))
   shiny::validate(shiny::need(is.null(problem), problem))
   # ggplot2 fails lazily at print time, so building and printing both sit in
   # the tryCatch.
+  warns <- character(0)
   tryCatch(
-    print(.eval_code(code, data, spec$data_name)),
+    {
+      withCallingHandlers(print(.eval_code(code, data, spec$data_name)), warning = function(w) {
+        warns <<- c(warns, .explain_warning(conditionMessage(w)))
+        invokeRestart("muffleWarning")
+      })
+      on_warn(unique(warns))
+    },
     error = function(e) {
+      on_warn(character(0))
       mapped <- unlist(lapply(c(list(spec$mapping), lapply(spec$layers, `[[`, "mapping")),
                               function(m) names(.drop_empty(m))))
       shiny::validate(shiny::need(FALSE, .explain_error(conditionMessage(e), mapped)))

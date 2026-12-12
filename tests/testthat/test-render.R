@@ -93,3 +93,30 @@ test_that("unknown errors keep ggplot2's text without colour codes", {
   expect_identical(.explain_error("\033[1mSomething odd\033[22m\n  happened"),
                    "Cannot render: Something odd happened")
 })
+
+test_that("ggplot2 warnings are translated", {
+  expect_match(.explain_warning("Removed 11 rows containing missing values or values outside the scale range\n(`geom_point()`)."),
+               "^11 rows are not drawn")
+  expect_match(.explain_warning("Continuous x aesthetic\n\u2139 did you forget `aes(group = ...)`?"),
+               "^x is a number column")
+  expect_match(.explain_warning("The following aesthetics were dropped during statistical transformation: fill.\n\u2139 This can happen"),
+               "^fill was ignored")
+  expect_identical(.explain_warning("Something new"), "Something new")
+})
+
+test_that("render hands warnings to on_warn, cleared when the plot fails", {
+  got <- NULL
+  spec <- .init_spec("mtcars", mtcars)
+  spec$mapping <- list(x = "cyl", y = "mpg")
+  spec$layers[[1]]$geom <- "boxplot"
+  grDevices::png(tempfile()); on.exit(grDevices::dev.off())
+  .render_or_explain(spec, .spec_to_code(spec), mtcars, on_warn = function(w) got <<- w)
+  expect_true(any(grepl("^x is a number column", got)))
+  spec$layers[[1]]$geom <- "point"
+  .render_or_explain(spec, .spec_to_code(spec), mtcars, on_warn = function(w) got <<- w)
+  expect_length(got, 0)
+  got <- "stale"
+  spec$mapping$y <- "nope"  # cannot draw: the old warnings must go
+  try(.render_or_explain(spec, .spec_to_code(spec), mtcars, on_warn = function(w) got <<- w), silent = TRUE)
+  expect_identical(got, character(0))
+})
