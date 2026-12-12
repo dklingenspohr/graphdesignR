@@ -3,7 +3,7 @@
 \docType{package}
 \name{graphdesignR-package}
 \alias{graphdesignR-package}
-\title{graphdesignR: Interactive Design of 'ggplot2' Graphics}
+\title{graphdesignR: Interactive Graph Design Tool}
 \description{
 Opens a 'shiny' application in which 'ggplot2' graphics are built and styled with point-and-click controls instead of repeatedly editing code. Every change is previewed immediately, and the matching, reproducible 'ggplot2' code is shown and can be copied.
 }

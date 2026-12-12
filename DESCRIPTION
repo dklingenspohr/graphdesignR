@@ -1,5 +1,5 @@
 Package: graphdesignR
-Title: Interactive Design of 'ggplot2' Graphics
+Title: Interactive Graph Design Tool
 Version: 0.1.0
 Authors@R: 
     person("Dennis", "Klingenspohr", , "dennis.klingenspohr@stud.tu-darmstadt.de", role = c("aut", "cre", "cph"),

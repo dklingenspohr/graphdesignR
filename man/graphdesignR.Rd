@@ -2,7 +2,7 @@
 % Please edit documentation in R/graphdesign.R
 \name{graphdesignR}
 \alias{graphdesignR}
-\title{Interactive Design of ggplot2 Graphics}
+\title{Interactive Design of ggplot2 Graphs}
 \usage{
 graphdesignR(x = NULL)
 }
@@ -87,7 +87,9 @@ if (interactive()) {
   p <- graphdesignR(mtcars)
 
   library(ggplot2)
-  p <- ggplot(mtcars, aes(wt, mpg)) + geom_point() + theme_minimal()
+  p <- ggplot(mtcars, aes(wt, mpg)) +
+    geom_point() +
+    theme_minimal()
   graphdesignR(p)
 }
 }
