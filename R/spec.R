@@ -10,7 +10,7 @@
 
 #' @noRd
 .new_spec <- function(data_name = "mtcars") {
-  # Every field must exist with a default here — codegen and modules rely on
+  # Every field must exist with a default here: codegen and modules rely on
   # the full shape and never test for missing fields.
   list(
     data_name = data_name,

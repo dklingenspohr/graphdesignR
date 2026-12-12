@@ -11,7 +11,7 @@
 #' @noRd
 .spec_to_code <- function(spec) {
   # The displayed code is exactly what gets evaluated, so every part here must
-  # be valid R on its own — parts are joined with "+" and nothing else.
+  # be valid R on its own: parts are joined with "+" and nothing else.
   # Hidden layers stay as geom_blank() (axes keep their range) unless they
   # could not render anyway: then they would break the visible plot.
   spec$layers <- Filter(function(l) !isTRUE(l$hidden) || .layer_complete(l, spec$mapping), spec$layers)
