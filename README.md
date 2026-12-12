@@ -60,7 +60,7 @@ A plot is a stack of layers, for example points with a trend line on top.
 
 - Choose the chart type from a list grouped by purpose. Type to search by
   name or by 'ggplot2' name (`smooth`, `col`). Hover an entry to see an
-  example picture. All chart types are listed [below](#chart-types).
+  example picture. All chart types are listed with a picture [below](#chart-types).
 - Choose the columns for x, y and whatever else the chart type needs. A badge
   marks the required ones. Extra columns such as group, label or error-bar
   ends are under *More options*.
@@ -161,91 +161,90 @@ stays small.
 
 ## Chart types
 
-Every chart type writes the 'ggplot2' function shown. Columns marked as
-needed must be chosen before the plot can be drawn; `ymin|xmin` means either
-one.
+Every chart type writes the 'ggplot2' function shown. The pictures are the
+examples the app shows when you hover an entry in the list.
 
 ### Distribution
 
-| In the app                  | Function                     | Needs              | Good for                                   |
-| --------------------------- | ---------------------------- | ------------------ | ------------------------------------------ |
-| Histogram                   | `geom_histogram()`           | x                  | how values of one number column spread     |
-| Density curve               | `geom_density()`             | x                  | the same as a smooth curve                 |
-| Box plot                    | `geom_boxplot()`             | y                  | median, quartiles and outliers per group   |
-| Violin                      | `geom_violin()`              | x, y               | the full shape of each group               |
-| Freqpoly                    | `geom_freqpoly()`            | x or y             | histograms of several groups as lines      |
-| Dotplot                     | `geom_dotplot()`             | x                  | every value as a dot, small data           |
-| Qq                          | `geom_qq()`                  | sample             | checking a distribution against normal     |
-| Qq line                     | `geom_qq_line()`             | sample             | the reference line for Qq                  |
-| Rug                         | `geom_rug()`                 | x or y             | single values as ticks along the axis      |
-| Half-eye (ggdist)           | `ggdist::stat_halfeye()`     | y                  | density with median and intervals          |
-| Density slab (ggdist)       | `ggdist::stat_slab()`        | y                  | density per group, raincloud plots         |
-| Dots (ggdist)               | `ggdist::stat_dots()`        | y                  | every value as a dot, rainclouds           |
-| Point and interval (ggdist) | `ggdist::stat_pointinterval()` | y                | median with 66% and 95% intervals          |
+| Picture | In the app | Function |
+| :---: | --- | --- |
+| <img src="inst/www/geoms/histogram.png" width="120" alt="Histogram"> | Histogram | `geom_histogram()` |
+| <img src="inst/www/geoms/density.png" width="120" alt="Density curve"> | Density curve | `geom_density()` |
+| <img src="inst/www/geoms/boxplot.png" width="120" alt="Box plot"> | Box plot | `geom_boxplot()` |
+| <img src="inst/www/geoms/violin.png" width="120" alt="Violin"> | Violin | `geom_violin()` |
+| <img src="inst/www/geoms/freqpoly.png" width="120" alt="Freqpoly"> | Freqpoly | `geom_freqpoly()` |
+| <img src="inst/www/geoms/dotplot.png" width="120" alt="Dotplot"> | Dotplot | `geom_dotplot()` |
+| <img src="inst/www/geoms/qq.png" width="120" alt="Qq"> | Qq | `geom_qq()` |
+| <img src="inst/www/geoms/qq_line.png" width="120" alt="Qq line"> | Qq line | `geom_qq_line()` |
+| <img src="inst/www/geoms/rug.png" width="120" alt="Rug"> | Rug | `geom_rug()` |
+| <img src="inst/www/geoms/halfeye.png" width="120" alt="Half-eye (ggdist)"> | Half-eye (ggdist) | `ggdist::stat_halfeye()` |
+| <img src="inst/www/geoms/slab.png" width="120" alt="Density slab (ggdist)"> | Density slab (ggdist) | `ggdist::stat_slab()` |
+| <img src="inst/www/geoms/dots.png" width="120" alt="Dots (ggdist)"> | Dots (ggdist) | `ggdist::stat_dots()` |
+| <img src="inst/www/geoms/pointinterval.png" width="120" alt="Point and interval (ggdist)"> | Point and interval (ggdist) | `ggdist::stat_pointinterval()` |
 
 ### Relationship
 
-| In the app        | Function                     | Needs | Good for                                    |
-| ----------------- | ---------------------------- | ----- | ------------------------------------------- |
-| Points            | `geom_point()`               | x, y  | scatter plots                               |
-| Jittered points   | `geom_jitter()`              | x, y  | points that would overlap                   |
-| Trend line        | `geom_smooth()`              | x, y  | a fitted line (lm, loess, ...) with band    |
-| Count             | `geom_count()`               | x, y  | overlapping points sized by their number    |
-| Quantile          | `geom_quantile()`            | x, y  | quantile regression lines                   |
-| Bin 2d            | `geom_bin_2d()`              | x, y  | many points as counted squares              |
-| Hex               | `geom_hex()`                 | x, y  | many points as counted hexagons             |
-| Density 2d        | `geom_density_2d()`          | x, y  | density contour lines of points             |
-| Density 2d filled | `geom_density_2d_filled()`   | x, y  | the same as filled bands                    |
+| Picture | In the app | Function |
+| :---: | --- | --- |
+| <img src="inst/www/geoms/point.png" width="120" alt="Points"> | Points | `geom_point()` |
+| <img src="inst/www/geoms/jitter.png" width="120" alt="Jittered points"> | Jittered points | `geom_jitter()` |
+| <img src="inst/www/geoms/smooth.png" width="120" alt="Trend line"> | Trend line | `geom_smooth()` |
+| <img src="inst/www/geoms/count.png" width="120" alt="Count"> | Count | `geom_count()` |
+| <img src="inst/www/geoms/quantile.png" width="120" alt="Quantile"> | Quantile | `geom_quantile()` |
+| <img src="inst/www/geoms/bin_2d.png" width="120" alt="Bin 2d"> | Bin 2d | `geom_bin_2d()` |
+| <img src="inst/www/geoms/hex.png" width="120" alt="Hex"> | Hex | `geom_hex()` |
+| <img src="inst/www/geoms/density_2d.png" width="120" alt="Density 2d"> | Density 2d | `geom_density_2d()` |
+| <img src="inst/www/geoms/density_2d_filled.png" width="120" alt="Density 2d filled"> | Density 2d filled | `geom_density_2d_filled()` |
 
 ### Comparison
 
-| In the app       | Function             | Needs                   | Good for                               |
-| ---------------- | -------------------- | ----------------------- | -------------------------------------- |
-| Columns (values) | `geom_col()`         | x, y                    | bars with heights from a column        |
-| Bars (counts)    | `geom_bar()`         | x                       | bars counting rows per category        |
-| Pointrange       | `geom_pointrange()`  | x, y, ymin, ymax        | estimate with its interval             |
-| Errorbar         | `geom_errorbar()`    | x, ymin, ymax           | error bars                             |
-| Crossbar         | `geom_crossbar()`    | x, y, ymin, ymax        | estimate with interval as a box        |
-| Linerange        | `geom_linerange()`   | x, ymin, ymax           | intervals as lines                     |
+| Picture | In the app | Function |
+| :---: | --- | --- |
+| <img src="inst/www/geoms/col.png" width="120" alt="Columns (values)"> | Columns (values) | `geom_col()` |
+| <img src="inst/www/geoms/bar.png" width="120" alt="Bars (counts)"> | Bars (counts) | `geom_bar()` |
+| <img src="inst/www/geoms/pointrange.png" width="120" alt="Pointrange"> | Pointrange | `geom_pointrange()` |
+| <img src="inst/www/geoms/errorbar.png" width="120" alt="Errorbar"> | Errorbar | `geom_errorbar()` |
+| <img src="inst/www/geoms/crossbar.png" width="120" alt="Crossbar"> | Crossbar | `geom_crossbar()` |
+| <img src="inst/www/geoms/linerange.png" width="120" alt="Linerange"> | Linerange | `geom_linerange()` |
 
 ### Over time
 
-| In the app | Function          | Needs            | Good for                                  |
-| ---------- | ----------------- | ---------------- | ----------------------------------------- |
-| Line       | `geom_line()`     | x, y             | values over time, sorted by x             |
-| Area       | `geom_area()`     | x, y             | a line filled down to zero, stackable     |
-| Step       | `geom_step()`     | x, y             | values that change in steps               |
-| Ribbon     | `geom_ribbon()`   | x, ymin, ymax    | a band between two values, e.g. a range   |
-| Path       | `geom_path()`     | x, y             | points joined in data order               |
+| Picture | In the app | Function |
+| :---: | --- | --- |
+| <img src="inst/www/geoms/line.png" width="120" alt="Line"> | Line | `geom_line()` |
+| <img src="inst/www/geoms/area.png" width="120" alt="Area"> | Area | `geom_area()` |
+| <img src="inst/www/geoms/step.png" width="120" alt="Step"> | Step | `geom_step()` |
+| <img src="inst/www/geoms/ribbon.png" width="120" alt="Ribbon"> | Ribbon | `geom_ribbon()` |
+| <img src="inst/www/geoms/path.png" width="120" alt="Path"> | Path | `geom_path()` |
 
 ### Heatmaps and grids
 
-| In the app     | Function                 | Needs    | Good for                              |
-| -------------- | ------------------------ | -------- | ------------------------------------- |
-| Tiles          | `geom_tile()`            | x, y     | heatmaps, also with uneven spacing    |
-| Raster         | `geom_raster()`          | x, y     | fast heatmaps on an even grid         |
-| Contour        | `geom_contour()`         | x, y, z  | contour lines of a surface            |
-| Contour filled | `geom_contour_filled()`  | x, y, z  | the same as filled bands              |
+| Picture | In the app | Function |
+| :---: | --- | --- |
+| <img src="inst/www/geoms/tile.png" width="120" alt="Tiles"> | Tiles | `geom_tile()` |
+| <img src="inst/www/geoms/raster.png" width="120" alt="Raster"> | Raster | `geom_raster()` |
+| <img src="inst/www/geoms/contour.png" width="120" alt="Contour"> | Contour | `geom_contour()` |
+| <img src="inst/www/geoms/contour_filled.png" width="120" alt="Contour filled"> | Contour filled | `geom_contour_filled()` |
 
 ### Reference lines
 
-| In the app | Function         | Needs                                  | Good for                        |
-| ---------- | ---------------- | -------------------------------------- | ------------------------------- |
-| Hline      | `geom_hline()`   | a number, or a column of y positions   | horizontal lines (targets, means) |
-| Vline      | `geom_vline()`   | a number, or a column of x positions   | vertical lines (dates, limits)  |
-| Abline     | `geom_abline()`  | intercept and slope                    | any straight line, e.g. y = x   |
+| Picture | In the app | Function |
+| :---: | --- | --- |
+| <img src="inst/www/geoms/hline.png" width="120" alt="Hline"> | Hline | `geom_hline()` |
+| <img src="inst/www/geoms/vline.png" width="120" alt="Vline"> | Vline | `geom_vline()` |
+| <img src="inst/www/geoms/abline.png" width="120" alt="Abline"> | Abline | `geom_abline()` |
 
 ### Shapes and text
 
-| In the app  | Function           | Needs                   | Good for                              |
-| ----------- | ------------------ | ----------------------- | ------------------------------------- |
-| Text labels | `geom_text()`      | x, y, label             | text at points                        |
-| Label       | `geom_label()`     | x, y, label             | text in a box                         |
-| Segment     | `geom_segment()`   | x, y, xend, yend        | straight lines between two points     |
-| Curve       | `geom_curve()`     | x, y, xend, yend        | curved lines between two points       |
-| Rect        | `geom_rect()`      | xmin, xmax, ymin, ymax  | rectangles, e.g. shaded periods       |
-| Polygon     | `geom_polygon()`   | x, y                    | filled shapes                         |
-| Spoke       | `geom_spoke()`     | x, y, angle, radius     | direction and strength (wind)         |
+| Picture | In the app | Function |
+| :---: | --- | --- |
+| <img src="inst/www/geoms/text.png" width="120" alt="Text labels"> | Text labels | `geom_text()` |
+| <img src="inst/www/geoms/label.png" width="120" alt="Label"> | Label | `geom_label()` |
+| <img src="inst/www/geoms/segment.png" width="120" alt="Segment"> | Segment | `geom_segment()` |
+| <img src="inst/www/geoms/curve.png" width="120" alt="Curve"> | Curve | `geom_curve()` |
+| <img src="inst/www/geoms/rect.png" width="120" alt="Rect"> | Rect | `geom_rect()` |
+| <img src="inst/www/geoms/polygon.png" width="120" alt="Polygon"> | Polygon | `geom_polygon()` |
+| <img src="inst/www/geoms/spoke.png" width="120" alt="Spoke"> | Spoke | `geom_spoke()` |
 
 The 'ggdist' chart types need the 'ggdist' package
 (`install.packages("ggdist")`); the code calls them as `ggdist::...()`, so no
