@@ -45,7 +45,7 @@ Regeln:
 
 | Datei | Inhalt |
 |---|---|
-| `R/graphdesignR.R` | exportierte `graphdesignR(x = NULL)`; erkennt data.frame vs. ggplot |
+| `R/graphdesign.R` | exportierte `graphdesignR(x = NULL)`; erkennt data.frame vs. ggplot |
 | `R/spec.R` | `.new_spec()`, `.spec_set()` Helfer |
 | `R/codegen.R` | `.spec_to_code()`, Hilfen für Argument-Formatierung |
 | `R/import.R` | `.spec_from_ggplot()` |

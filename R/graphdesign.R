@@ -8,7 +8,7 @@
 # the only function users call; routes input to the matching app setup         #
 # ============================================================================ #
 
-#' Interactive Design of ggplot2 Graphics
+#' Interactive Design of ggplot2 Graphs
 #'
 #' Launch a Shiny app in which a ggplot2 graphic is built and styled with
 #' point-and-click controls. Every change is previewed immediately and the
@@ -82,7 +82,9 @@
 #'   p <- graphdesignR(mtcars)
 #'
 #'   library(ggplot2)
-#'   p <- ggplot(mtcars, aes(wt, mpg)) + geom_point() + theme_minimal()
+#'   p <- ggplot(mtcars, aes(wt, mpg)) +
+#'     geom_point() +
+#'     theme_minimal()
 #'   graphdesignR(p)
 #' }
 #' @export
@@ -92,16 +94,19 @@ graphdesignR <- function(x = NULL) {
     # The plot keeps its data but not the data's name; look it up in the
     # caller's environment so the generated code stays runnable.
     data_name <- .find_data_name(x$data, parent.frame())
-    spec      <- .spec_from_ggplot(x, data_name)
+    spec <- .spec_from_ggplot(x, data_name)
     return(.returned(.run_app(structure(list(x$data), names = data_name), picker = FALSE, spec = spec)))
   }
   # The generated code must name the data the way the user does, which is only
   # possible when a plain object name was passed in.
-  arg       <- substitute(x)
+  arg <- substitute(x)
   data_name <- if (is.name(arg)) as.character(arg) else "data"
   # Without data, the caller's own data frames come first, then the examples.
-  datasets  <- if (is.null(x)) c(.env_datasets(parent.frame()), .example_datasets())
-               else structure(list(x), names = data_name)
+  datasets <- if (is.null(x)) {
+    c(.env_datasets(parent.frame()), .example_datasets())
+  } else {
+    structure(list(x), names = data_name)
+  }
   .returned(.run_app(datasets, picker = is.null(x)))
 }
 
@@ -110,12 +115,16 @@ graphdesignR <- function(x = NULL) {
   # R cannot tell whether the call is assigned. So the result is visible
   # (unassigned, the plot is drawn and can be exported from there) and a
   # message says how to keep it: .Last.value holds it until the next command.
-  if (is.null(p)) return(p)
+  if (is.null(p)) {
+    return(p)
+  }
   if (inherits(p, "graphdesignR_file")) {
     # A file, not a ggplot: ggsave() cannot take it, writeBin() saves it.
     type <- attr(p, "type")
-    message(sprintf("\n%s file returned. Not assigned? Run p <- .Last.value now to keep it.\n\nSave it with writeBin(as.vector(p), \"plot.%s\").",
-                    toupper(type), type))
+    message(sprintf(
+      "\n%s file returned. Not assigned? Run p <- .Last.value now to keep it.\n\nSave it with writeBin(as.vector(p), \"plot.%s\").",
+      toupper(type), type
+    ))
   } else {
     message("\nPlot returned. Not assigned? Run p <- .Last.value now to keep it.\n\nSave it with ggplot2::ggsave(\"plot.png\", p).")
   }
@@ -163,11 +172,13 @@ graphdesignR <- function(x = NULL) {
 .example_datasets <- function() {
   # Names are exactly what the generated code uses; all resolve once
   # library(ggplot2) is attached, which the generated code needs anyway.
-  list(mtcars    = datasets::mtcars,
-       iris      = datasets::iris,
-       mpg       = ggplot2::mpg,
-       diamonds  = ggplot2::diamonds,
-       economics = ggplot2::economics)
+  list(
+    mtcars = datasets::mtcars,
+    iris = datasets::iris,
+    mpg = ggplot2::mpg,
+    diamonds = ggplot2::diamonds,
+    economics = ggplot2::economics
+  )
 }
 
 #' @noRd
@@ -175,7 +186,7 @@ graphdesignR <- function(x = NULL) {
   # What a column holds, shown beside it in the column lists: the example
   # datasets' help pages (shortened), else a label attribute as haven and
   # labelled set it. Columns without either get no box.
-  ex  <- .example_descriptions()[[data_name]]
+  ex <- .example_descriptions()[[data_name]]
   out <- if (!is.null(ex) && identical(data, .example_datasets()[[data_name]])) ex else list()
   for (n in names(data)) {
     lab <- attr(data[[n]], "label", exact = TRUE)
@@ -192,28 +203,33 @@ graphdesignR <- function(x = NULL) {
       hp = "Gross horsepower", drat = "Rear axle ratio", wt = "Weight (1000 lbs)",
       qsec = "Quarter mile time (seconds)", vs = "Engine: 0 = V-shaped, 1 = straight",
       am = "Transmission: 0 = automatic, 1 = manual", gear = "Number of forward gears",
-      carb = "Number of carburetors"),
+      carb = "Number of carburetors"
+    ),
     iris = list(
       Sepal.Length = "Sepal length (cm)", Sepal.Width = "Sepal width (cm)",
       Petal.Length = "Petal length (cm)", Petal.Width = "Petal width (cm)",
-      Species = "Iris species: setosa, versicolor or virginica"),
+      Species = "Iris species: setosa, versicolor or virginica"
+    ),
     mpg = list(
       manufacturer = "Manufacturer name", model = "Model name", displ = "Engine displacement (litres)",
       year = "Year of manufacture", cyl = "Number of cylinders", trans = "Type of transmission",
       drv = "Drive train: f = front-wheel, r = rear-wheel, 4 = four-wheel drive",
       cty = "City miles per gallon", hwy = "Highway miles per gallon", fl = "Fuel type",
-      class = "Type of car"),
+      class = "Type of car"
+    ),
     diamonds = list(
       carat = "Weight of the diamond (carat)", cut = "Quality of the cut, from Fair to Ideal",
       color = "Diamond colour, from D (best) to J (worst)",
       clarity = "How clear the diamond is, from I1 (worst) to IF (best)",
       depth = "Total depth percentage: z / mean(x, y)",
       table = "Width of the top relative to the widest point", price = "Price (US dollars)",
-      x = "Length (mm)", y = "Width (mm)", z = "Depth (mm)"),
+      x = "Length (mm)", y = "Width (mm)", z = "Depth (mm)"
+    ),
     economics = list(
       date = "Month of data collection", pce = "Personal consumption expenditures (billions of dollars)",
       pop = "Total population (thousands)", psavert = "Personal savings rate",
-      uempmed = "Median duration of unemployment (weeks)", unemploy = "Number of unemployed (thousands)")
+      uempmed = "Median duration of unemployment (weeks)", unemploy = "Number of unemployed (thousands)"
+    )
   )
 }
 
@@ -222,7 +238,7 @@ graphdesignR <- function(x = NULL) {
   # Start with something drawable instead of an empty plot: the first two
   # numeric columns, falling back to the first two columns of any type.
   # A date column goes on x first: data over time is read left to right.
-  num  <- names(data)[vapply(data, is.numeric, logical(1))]
+  num <- names(data)[vapply(data, is.numeric, logical(1))]
   date <- names(data)[vapply(data, function(v) inherits(v, c("Date", "POSIXt")), logical(1))]
   # ponytail: a numeric column named date/time counts too (txhousing's decimal year)
   date <- c(date, intersect(c("date", "time"), num))
