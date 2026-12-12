@@ -76,6 +76,18 @@ test_that("unsupported parts are listed in a warning", {
   expect_identical(spec$mapping, list(x = "wt", y = "mpg"))
 })
 
+test_that("a constant mapping is reported, not a crash", {
+  p <- ggplot2::ggplot(mtcars, ggplot2::aes(wt, mpg)) + ggplot2::geom_point(ggplot2::aes(y = 1))
+  expect_warning(.spec_from_ggplot(p), "aes(y = 1)", fixed = TRUE)
+})
+
+test_that("a continuous scale on a text column is dropped", {
+  p <- ggplot2::ggplot(iris, ggplot2::aes(Sepal.Length, Species)) +
+    ggplot2::geom_point(ggplot2::aes(y = 1)) + ggplot2::scale_y_continuous(breaks = 1)
+  spec <- suppressWarnings(.spec_from_ggplot(p))
+  expect_null(spec$scales$y)
+})
+
 test_that("scales, coord, facets and text styles are imported", {
   # Shaped like a real thesis plot: every part of it has a control now.
   d <- data.frame(country = rep(c("GER", "USA"), 10), t = rep(1:5, 4))

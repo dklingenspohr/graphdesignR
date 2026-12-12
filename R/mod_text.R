@@ -41,9 +41,15 @@
   .mod_labels_server(id, spec, resync, which = .label_rows("text"))
   shiny::moduleServer(id, function(input, output, session) {
     shiny::observeEvent(input$base_size, ignoreInit = TRUE, {
-      # numericInput is NA while the field is being edited.
-      if (is.na(input$base_size) || identical(input$base_size, spec()$theme$base_size)) return()
-      .set_theme(spec, function(t) { t$base_size <- input$base_size; t })
+      # numericInput is NA while the field is being edited, sends integers
+      # (spec holds doubles, so identical() would always differ and a UI
+      # rebuild on undo would push a new step and wipe redo) and does not
+      # enforce min/max for typed values.
+      if (is.na(input$base_size)) return()
+      size <- min(max(as.numeric(input$base_size), 6), 30)
+      if (size != input$base_size) shiny::updateNumericInput(session, "base_size", value = size)
+      if (identical(size, spec()$theme$base_size)) return()
+      .set_theme(spec, function(t) { t$base_size <- size; t })
     })
   })
 }

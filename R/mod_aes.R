@@ -63,6 +63,14 @@
 }
 
 #' @noRd
+.foreign_column <- function(v, data) {
+  # A column select of the old UI can still report after a dataset switch,
+  # undo or variant load; its column is not in the current data and must not
+  # reach the spec. "" and "(none)" are always valid.
+  is.character(v) && length(v) == 1 && nzchar(v) && !identical(v, .no_column()) && !v %in% names(data)
+}
+
+#' @noRd
 .column_value <- function(v) {
   if (length(v) == 1 && is.na(v)) .no_column() else .or_empty(v)
 }

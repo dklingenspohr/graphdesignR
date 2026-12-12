@@ -47,10 +47,13 @@
       if (!identical(key, shiny::isolate(shape()))) shape(key)
     })
 
+    # What the latest cards were built from; see the first-report check.
+    built <- NULL
     output$layers <- shiny::renderUI({
       shiny::req(shape())
       s    <- shiny::isolate(spec())
       data <- datasets[[s$data_name]]
+      built <<- s[c("mapping", "layers")]
       lapply(seq_along(s$layers), function(i) {
         .layer_card(session$ns, i, s, data, identical(shiny::isolate(open()), i))
       })
@@ -63,7 +66,19 @@
     watch <- function(id, handler) {
       if (!is.null(made[[id]])) return()
       made[[id]] <- TRUE
-      shiny::observeEvent(input[[id]], ignoreInit = TRUE, handler(input[[id]]))
+      shiny::observeEvent(input[[id]], ignoreInit = TRUE, {
+        # A select's first report from a newly built card is the value the
+        # card was built with, never a user's choice (.app_js marks it). With
+        # several builds in flight it is outdated and would switch back.
+        # A choice made on the old card meanwhile is in the spec but not on
+        # the new card: build once more, from the current spec.
+        v <- input[[id]]
+        if (is.character(v) && length(v) == 1 && endsWith(v, "@init")) {
+          if (!identical(spec()[c("mapping", "layers")], built)) restack(open())
+          return()
+        }
+        handler(v)
+      })
     }
     edit <- function(i, fn) {
       s <- spec()
@@ -92,7 +107,10 @@
         }))
         for (a in .card_aes()) local({
           a <- a
-          watch(paste0("a", i, "_", a), function(v) edit(i, function(s) .set_layer_aes(s, i, a, v)))
+          watch(paste0("a", i, "_", a), function(v) edit(i, function(s) {
+            if (.foreign_column(v, datasets[[s$data_name]])) return(NULL)
+            .set_layer_aes(s, i, a, v)
+          }))
         })
         geom <- s$layers[[i]]$geom
         ctls <- .geom_info(geom)$params

@@ -140,6 +140,10 @@
         rot <- input[[id("rot")]]
         deg <- if (identical(rot, "custom")) input[[id("deg")]] else as.numeric(rot)
         if (is.null(deg) || is.na(deg)) return()
+        # The hidden angle field follows the presets, so Custom starts there.
+        if (!identical(rot, "custom") && !isTRUE(input[[id("deg")]] == deg)) {
+          shiny::updateNumericInput(session, id("deg"), value = deg)
+        }
         l <- paste0(a, "_ticks")
         edit(function(s) {
           st <- .tick_angle(.or_default(s$label_style[[l]], list()), a, deg)

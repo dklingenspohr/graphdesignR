@@ -314,6 +314,13 @@ test_that("text module writes titles and base size", {
     expect_match(code, 'labs(title = "Fuel")', fixed = TRUE)
     session$setInputs(base_size = NA)
     expect_identical(spec()$theme$base_size, 14)
+    # The field reports an integer when rebuilt (undo); that is no change.
+    before <- spec()
+    session$setInputs(base_size = 14L)
+    expect_identical(spec(), before)
+    # Typed values outside 6-30 are clamped.
+    session$setInputs(base_size = -3)
+    expect_identical(spec()$theme$base_size, 6)
   })
   expect_null(.label_preview(""))
   expect_identical(.label_preview("Fuel"), "Fuel")
@@ -337,11 +344,17 @@ test_that("style module: presets, custom rows, keep/discard and reset", {
     session$setInputs(grid_dir = "horizontal")
     expect_match(.spec_to_code(spec()), "panel.grid.major.x = element_blank()", fixed = TRUE)
     # Preset switch with custom changes asks; Keep keeps, Discard drops.
+    # Quick clicks on two tiles ask once, for the last tile; a second Keep
+    # click changes nothing.
+    session$setInputs(preset = "theme_light")
     session$setInputs(preset = "theme_bw")
     expect_identical(spec()$theme$base, "theme_minimal")
     session$setInputs(keep = 1)
     expect_identical(spec()$theme$base, "theme_bw")
     expect_true(.has_custom(spec()$theme))
+    before <- spec()
+    session$setInputs(keep = 2)
+    expect_identical(spec(), before)
     session$setInputs(preset = "theme_dark")
     session$setInputs(discard = 1)
     expect_identical(spec()$theme$base, "theme_dark")
@@ -419,6 +432,10 @@ test_that("tick labels turn, and rotated x ticks right-align until back at 0 deg
     # y ticks keep their alignment.
     session$setInputs(y_rot = "90")
     expect_identical(spec()$label_style$y_ticks, list(angle = 90))
+    # The hidden angle field follows the preset, so Custom starts from it.
+    session$setInputs(x_rot = "45")
+    session$setInputs(x_deg = 45L, x_rot = "custom")
+    expect_identical(spec()$label_style$x_ticks$angle, 45)
   })
 })
 
@@ -612,4 +629,46 @@ test_that("stat-computed fill (bin_2d) counts as a legend", {
   expect_true("fill" %in% .legend_aes_used(s))
   s$layers[[1]]$geom <- "point"
   expect_length(.legend_aes_used(s), 0)
+})
+
+test_that("column selects of an old dataset do not reach the spec", {
+  # After a dataset switch or undo the old selects can still report once.
+  expect_true(.foreign_column("carat", mtcars))
+  expect_false(.foreign_column("mpg", mtcars))
+  expect_false(.foreign_column("", mtcars))
+  expect_false(.foreign_column(.no_column(), mtcars))
+  spec <- shiny::reactiveVal(.init_spec("mtcars", mtcars))
+  shiny::testServer(.mod_layer_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
+    session$flushReact()
+    before <- spec()
+    session$setInputs(a1_x = "carat")
+    expect_identical(spec(), before)
+  })
+  shiny::testServer(.mod_facet_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
+    session$flushReact()
+    before <- spec()
+    session$setInputs(split = "carat", layout = "wrap", by2 = "", scales = "fixed")
+    expect_identical(spec(), before)
+  })
+  shiny::testServer(.mod_colours_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
+    session$flushReact()
+    before <- spec()
+    session$setInputs(by = "carat", size = "depth")
+    expect_identical(spec(), before)
+  })
+})
+
+test_that("a card select's first report is not taken as a choice", {
+  # With several card builds in flight, an outdated card reports the chart
+  # type it was built with; .app_js marks that first report.
+  spec <- shiny::reactiveVal(.init_spec("mtcars", mtcars))
+  shiny::testServer(.mod_layer_server, args = list(spec = spec, datasets = list(mtcars = mtcars)), {
+    session$flushReact()
+    session$setInputs(g1 = "line")
+    expect_identical(spec()$layers[[1]]$geom, "line")
+    session$setInputs(g1 = "point@init")
+    expect_identical(spec()$layers[[1]]$geom, "line")
+    session$setInputs(a1_x = "hp@init")
+    expect_identical(spec()$mapping$x, "mpg")
+  })
 })

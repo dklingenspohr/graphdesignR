@@ -51,6 +51,15 @@
     spec[names(part$spec)] <- part$spec
     skipped <- c(skipped, part$skipped)
   }
+  # Constant positions such as aes(y = 1) are dropped, so a continuous scale
+  # can end up on a text column, which would stop the plot from drawing.
+  for (a in intersect(c("x", "y"), names(spec$scales))) {
+    col <- spec$mapping[[a]]
+    if (is.character(col) && !is.na(col) && !is.numeric(p$data[[col]])) {
+      spec$scales[[a]] <- NULL
+      skipped <- c(skipped, sprintf("%s scale (continuous, but %s is not numeric)", a, col))
+    }
+  }
 
   if (length(skipped)) {
     # immediate.: graphdesignR() blocks while the app runs, so a deferred
@@ -76,7 +85,9 @@
   for (a in names(mapping)) {
     # unclass(): subsetting a quosure with [[ is deprecated in rlang, but a
     # plain formula keeps the expression at position 2.
-    expr <- unclass(mapping[[a]])[[2]]
+    # ggplot2 >= 4.0 keeps constants such as aes(y = 1) as bare values.
+    q    <- mapping[[a]]
+    expr <- if (inherits(q, "formula")) unclass(q)[[2]] else q
     if (a %in% .aes_names() && is.name(expr)) {
       out[[a]] <- as.character(expr)
     } else if (a %in% .aes_names() && is.null(expr)) {

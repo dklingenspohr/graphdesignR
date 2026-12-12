@@ -45,6 +45,8 @@
     # shape (wrap var / grid rows + cols), so codegen and import stay as is.
     shiny::observeEvent(list(input$split, input$layout, input$by2, input$scales), ignoreInit = TRUE, {
       s <- spec()
+      data <- datasets[[s$data_name]]
+      if (.foreign_column(input$split, data) || .foreign_column(input$by2, data)) return()
       f <- .facet_from_inputs(.or_empty(input$split), .or_default(input$layout, "wrap"),
                               .or_empty(input$by2), .or_default(input$scales, "fixed"))
       if (identical(.facet_inputs(f), .facet_inputs(s$facet))) return()

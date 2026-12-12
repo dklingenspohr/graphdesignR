@@ -288,6 +288,20 @@
   });
   $(document).on('change', '.gd-geom select', function() { $('#gd-geom-preview').hide(); });
 
+  // A chart type change rebuilds the layer cards. Several quick changes put
+  // several builds in flight, and each new card's selects report the value
+  // they were built with; taken as a choice, the server would switch back to
+  // each and rebuild forever. The first report of each select is marked so
+  // the server skips it (changing evt.value is supported by Shiny; a
+  // dropped report would instead keep an old value in Shiny's resend check).
+  var gdReported = new WeakSet();
+  $(document).on('shiny:inputchanged', function(evt) {
+    if (!/^layer-/.test(evt.name) || !evt.el || evt.el.tagName !== 'SELECT') return;
+    if (gdReported.has(evt.el)) return;
+    gdReported.add(evt.el);
+    evt.value = evt.value + '@init';
+  });
+
   // Column lists: the same kind of box with what the hovered column holds,
   // only for columns that have a description. A list counts as a column
   // list when it offers every column, so a dataset or theme option that

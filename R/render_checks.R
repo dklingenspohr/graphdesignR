@@ -23,14 +23,15 @@
     cols    <- c(unlist(mapping, use.names = FALSE), .facet_vars(spec$facet))
     absent  <- setdiff(cols, names(data))
     if (length(absent)) {
-      return(sprintf("Cannot render: the column %s does not exist in %s. Pick another column under Chart or Colours.",
-                     .quote_list(absent), spec$data_name))
+      return(sprintf("Cannot render: the %s %s not exist in %s. Pick another column under Chart or Colours.",
+                     if (length(absent) > 1) "columns" else "column",
+                     paste(.quote_list(absent), if (length(absent) > 1) "do" else "does"), spec$data_name))
     }
 
     # Reference lines take their position as a number in the layer card.
     pos <- c(hline = "yintercept", vline = "xintercept")[layer$geom]
     if (!is.na(pos) && is.null(layer$params[[pos]])) {
-      return(sprintf("Cannot render: a %s line needs a position. Enter %s in the layer card under Layers.",
+      return(sprintf("Cannot render: a %s line needs a position. Enter %s in the layer card under Chart.",
                      if (pos == "yintercept") "horizontal" else "vertical", pos))
     }
 
@@ -49,6 +50,13 @@
     if (!is.null(mapping$shape) && is.numeric(data[[mapping$shape]])) {
       return(sprintf("Cannot render: shape needs a categorical column, but %s is numeric. Choose a text or factor column for shape.",
                      .quote_list(mapping$shape)))
+    }
+  }
+  # A log axis cannot show 0 or less; ggplot2 fails with a cryptic message.
+  for (a in c("x", "y")) {
+    sc <- spec$scales[[a]]
+    if (isTRUE(sc$log) && any(sc$limits <= 0, na.rm = TRUE)) {
+      return(sprintf("Cannot render: a logarithmic %s axis needs a range above 0. Change the range or untick Logarithmic under Axes.", a))
     }
   }
   NULL

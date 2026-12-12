@@ -84,7 +84,10 @@
     shiny::observeEvent(input$preset, ignoreInit = TRUE, {
       if (identical(input$preset, spec()$theme$base)) return()
       if (!.has_custom(spec()$theme)) return(.set_theme(spec, function(t) { t$base <- input$preset; t }))
+      # Quick clicks on several tiles: one dialog, for the last tile.
+      asked   <- !is.null(pending)
       pending <<- input$preset
+      if (asked) return()
       shiny::showModal(shiny::modalDialog(
         title = "Keep your custom changes?", easyClose = FALSE,
         "They were made for the previous design and stay on top of the new one if kept.",
@@ -93,8 +96,11 @@
     })
     switch_to <- function(drop) {
       shiny::removeModal()
+      if (is.null(pending)) return()  # second click on Keep or Discard
+      to <- pending
+      pending <<- NULL
       .set_theme(spec, function(t) {
-        t$base <- pending
+        t$base <- to
         if (drop) t$args <- .drop_custom(t$args)
         t
       })

@@ -120,7 +120,7 @@
 
     shiny::observeEvent(input$by, ignoreInit = TRUE, {
       edit(function(s) {
-        if (identical(input$by, .colour_by(s))) return(NULL)
+        if (identical(input$by, .colour_by(s)) || .foreign_column(input$by, data())) return(NULL)
         s <- .apply_colour(s, input$by, .colour_off(s), data())
         # Back to "(none)": the picker shows again, so its colour applies again.
         if (!nzchar(input$by)) s <- one_colour(s, input$one)
@@ -184,6 +184,7 @@
       a <- a
       shiny::observeEvent(input[[a]], ignoreInit = TRUE, {
         edit(function(s) {
+          if (.foreign_column(input[[a]], data())) return(NULL)
           s$mapping[[a]] <- if (!identical(input[[a]], "")) input[[a]]
           s
         })

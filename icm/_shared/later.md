@@ -33,3 +33,9 @@ Nicht umsetzen ohne User-OK. Neues unten anhängen.
 - [ ] xintercept/yintercept auch als Aes aus Spalten (jetzt nur Zahlenfeld) – aus 09b
 - [ ] Eigenes "Colour by" pro Layer (übersteuert "Applies to") – aus Umbau 10, User 2026-12-11: vorerst nur Plot-Ebene
 - [ ] Klick auf Text im Plot öffnet passendes Menü/Zeile (braucht Klick-Koordinaten → Theme-Element) – aus Design-Handoff 10
+- [ ] ggdist-Geoms (`stat_halfeye` u.a.) im Katalog: Regler `adjust`, `width`, `.width`, `justification`; ggdist in Suggests, `library(ggdist)` im Code – aus Raincloud-Import 2026-12-12
+- [ ] Boxplot-Regler `width` (Katalog hat nur notch/varwidth/alpha) – aus Raincloud-Import 2026-12-12
+- [ ] Feste Füll-/Linienfarbe pro Layer (`fill = "#21908C"`, ohne Spalte) – aus Raincloud-Import 2026-12-12
+- [ ] Import: `panel.grid.major.y`/`.minor.y` blank → Grid-Regler "vertical" (analog x → "horizontal") – aus Raincloud-Import 2026-12-12
+- [ ] Import: `scale_*_continuous(name = NULL)` → Achsentitel versteckt – aus Raincloud-Import 2026-12-12
+- [ ] Rework Layer-Auswahl: heute ein Dropdown mit 43 Geoms in 2 Gruppen ("Common"/"All ggplot2 geoms"); Ziel z.B. Galerie nach Zweck (Verteilung, Zusammenhang, Vergleich, Zeit …) mit Vorschau + Suche; Voraussetzung für Extension-Geoms (ggdist) – User 2026-12-12

@@ -32,6 +32,16 @@ test_that("y on an x-only geom is explained", {
 test_that("unknown column is named before anything else", {
   msg <- .render_problem(spec_for("area", list(x = "nope")), mtcars)
   expect_match(msg, "column 'nope' does not exist in mtcars", fixed = TRUE)
+  msg <- .render_problem(spec_for("point", list(x = "nope", y = "nix")), mtcars)
+  expect_match(msg, "columns 'nope' and 'nix' do not exist", fixed = TRUE)
+})
+
+test_that("a log axis with a range at or below 0 is explained", {
+  spec <- spec_for("point", list(x = "mpg", y = "cyl"))
+  spec$scales$x <- list(limits = c(0, 30), log = TRUE)
+  expect_match(.render_problem(spec, mtcars), "logarithmic x axis needs a range above 0", fixed = TRUE)
+  spec$scales$x$limits <- c(10, NA)
+  expect_null(.render_problem(spec, mtcars))
 })
 
 test_that("numeric column on shape is explained", {
