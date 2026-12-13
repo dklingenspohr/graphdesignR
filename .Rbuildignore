@@ -12,3 +12,4 @@
 ^Rplots\.pdf$
 ^codecov\.yml$
 ^\.github$
+^CRAN-SUBMISSION$
